@@ -103,6 +103,10 @@ profile_cmp		?= 0
 profile_cmi		?= 0
 profile_cmo		?= 0
 profile_snc		?= 0
+maps_application_dir ?=
+maps_experiment_trace ?= 0
+mobilevit_slice_data ?=
+mobilevit_slice_tokens ?=
 
 # Enable profiling utilities for deeploy on spatz kernel nodes
 enable_node_profiling	?=
@@ -273,6 +277,10 @@ endif
 			 -DTESTPATH=$(test_path) \
 			 -DTEST_BUILD_BINARY_DIR=$(TEST_BUILD_BINARY_DIR) \
 			 -DCLEAR_BSS=$(clear_bss) \
+			 -DMAPS_EXPERIMENT_TRACE=$(maps_experiment_trace) \
+			 $(if $(maps_application_dir),-DMAPS_APPLICATION_DIR=$(maps_application_dir),) \
+			 $(if $(mobilevit_slice_data),-DMOBILEVIT_SLICE_DATA=$(mobilevit_slice_data),) \
+			 $(if $(mobilevit_slice_tokens),-DMOBILEVIT_SLICE_TOKENS=$(mobilevit_slice_tokens),) \
 			 -B $(CMAKE_BUILDDIR) $(if $(filter 1,$(verbose)),--trace-expand,)
 	$(CMAKE) --build $(CMAKE_BUILDDIR) $(if $(filter 1,$(verbose)),--verbose,) $(if $(test),--target $(test),) -- --no-print-directory
 
