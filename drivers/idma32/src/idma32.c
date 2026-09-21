@@ -198,6 +198,59 @@ int idma32_memcpy_2d_strided(uint8_t dir,
 }
 
 /**
+ * @brief Start a 3-dimensional memory copy with independent strides on both sides.
+ *
+ * Driver implementation of idma_memcpy_3d(). The public dimension-3 strides are measured between
+ * page starts; the iDMA advances from the last row of a page, so they are translated here.
+ *
+ * @return The hardware job id with IDMA_MM != 0, otherwise 0.
+ */
+int idma32_memcpy_3d(uint8_t dir,
+                     uint32_t axi_addr,
+                     uint32_t obi_addr,
+                     uint32_t row_bytes,
+                     uint32_t axi_stride_2,
+                     uint32_t obi_stride_2,
+                     uint32_t reps_2,
+                     uint32_t axi_stride_3,
+                     uint32_t obi_stride_3,
+                     uint32_t reps_3)
+{
+    const uint32_t axi_hw_stride_3 =
+        reps_2 == 0u ? axi_stride_3 : axi_stride_3 - (reps_2 - 1u) * axi_stride_2;
+    const uint32_t obi_hw_stride_3 =
+        reps_2 == 0u ? obi_stride_3 : obi_stride_3 - (reps_2 - 1u) * obi_stride_2;
+#if IDMA_MM == 0
+    if (dir) { // OBI to AXI (L1 to L2)
+        idma_conf_out();
+        idma_set_addr_len_out(axi_addr, obi_addr, row_bytes);
+        idma_set_std2_rep2_out(axi_stride_2, obi_stride_2, reps_2);
+        idma_set_std3_rep3_out(axi_hw_stride_3, obi_hw_stride_3, reps_3);
+        idma_start_out();
+    } else { // AXI to OBI (L2 to L1)
+        idma_conf_in();
+        idma_set_addr_len_in(obi_addr, axi_addr, row_bytes);
+        idma_set_std2_rep2_in(obi_stride_2, axi_stride_2, reps_2);
+        idma_set_std3_rep3_in(obi_hw_stride_3, axi_hw_stride_3, reps_3);
+        idma_start_in();
+    }
+#else
+    idma_mm_conf(dir, 0, 0, 0, 0, 0, 0, 3);
+    if (dir) {
+        idma_mm_set_addr_len(dir, axi_addr, obi_addr, row_bytes);
+        idma_mm_set_std2_rep2(dir, axi_stride_2, obi_stride_2, reps_2);
+        idma_mm_set_std3_rep3(dir, axi_hw_stride_3, obi_hw_stride_3, reps_3);
+    } else {
+        idma_mm_set_addr_len(dir, obi_addr, axi_addr, row_bytes);
+        idma_mm_set_std2_rep2(dir, obi_stride_2, axi_stride_2, reps_2);
+        idma_mm_set_std3_rep3(dir, obi_hw_stride_3, axi_hw_stride_3, reps_3);
+    }
+    return (int)idma_mm_start(dir);
+#endif
+    return 0;
+}
+
+/**
  * @brief Start 1-dimensional collective transaction (driver implementation of
  *        idma_collective_1d()).
  *
@@ -262,6 +315,17 @@ extern int idma_memcpy_2d_strided(uint8_t dir,
                                   uint32_t obi_std,
                                   uint32_t reps)
     __attribute__((alias("idma32_memcpy_2d_strided"), used, visibility("default")));
+extern int idma_memcpy_3d(uint8_t dir,
+                          uint32_t axi_addr,
+                          uint32_t obi_addr,
+                          uint32_t row_bytes,
+                          uint32_t axi_stride_2,
+                          uint32_t obi_stride_2,
+                          uint32_t reps_2,
+                          uint32_t axi_stride_3,
+                          uint32_t obi_stride_3,
+                          uint32_t reps_3)
+    __attribute__((alias("idma32_memcpy_3d"), used, visibility("default")));
 extern int idma_collective_1d(
     uint32_t axi_addr, uint32_t obi_addr, uint32_t len, uint32_t mask, uint32_t coll_op)
     __attribute__((alias("idma32_collective_1d"), used, visibility("default")));

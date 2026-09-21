@@ -112,6 +112,38 @@ extern int idma_memcpy_2d_strided(uint8_t dir,
                                   uint32_t reps);
 
 /**
+ * @brief Start a 3-dimensional memory copy with independent strides on both sides.
+ *
+ * Copies `reps_3` pages of `reps_2` rows of `row_bytes` bytes each. Within a page the AXI and
+ * OBI addresses advance by `axi_stride_2` / `obi_stride_2` after each row; between pages they
+ * advance by `axi_stride_3` / `obi_stride_3`, measured from page start to page start (the
+ * driver converts this to the hardware's last-row-relative stride).
+ *
+ * @param[in] dir           Copy direction: 0 = AXI to OBI (L2 to L1), non-zero = OBI to AXI
+ *                          (L1 to L2).
+ * @param[in] axi_addr      AXI (L2) memory address of the first element.
+ * @param[in] obi_addr      OBI (L1) memory address of the first element.
+ * @param[in] row_bytes     Byte length of each row.
+ * @param[in] axi_stride_2  AXI offset between consecutive rows of a page.
+ * @param[in] obi_stride_2  OBI offset between consecutive rows of a page.
+ * @param[in] reps_2        Rows per page.
+ * @param[in] axi_stride_3  AXI offset between consecutive page starts.
+ * @param[in] obi_stride_3  OBI offset between consecutive page starts.
+ * @param[in] reps_3        Number of pages.
+ * @return The hardware job id of the transfer (0 with IDMA_MM=0).
+ */
+extern int idma_memcpy_3d(uint8_t dir,
+                          uint32_t axi_addr,
+                          uint32_t obi_addr,
+                          uint32_t row_bytes,
+                          uint32_t axi_stride_2,
+                          uint32_t obi_stride_2,
+                          uint32_t reps_2,
+                          uint32_t axi_stride_3,
+                          uint32_t obi_stride_3,
+                          uint32_t reps_3);
+
+/**
  * @brief Start a 1-dimensional collective (e.g. multicast) transfer from L1.
  *
  * Always uses the OBI to AXI (L1 to L2) channel and always programs it through the
