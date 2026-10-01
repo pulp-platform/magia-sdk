@@ -144,6 +144,52 @@ extern int idma_memcpy_3d(uint8_t dir,
                           uint32_t reps_3);
 
 /**
+ * @brief Hardware job id of a submitted transfer (the NEXT_ID value read at dispatch).
+ *
+ * Ids increase monotonically per channel; 0 means "not submitted" (IDMA_MM=0 builds, which have
+ * no job ids, always return 0).
+ */
+typedef uint32_t idma_ticket_t;
+
+/**
+ * @brief Submit a 1-dimensional copy without waiting, and return its job id.
+ *
+ * Unlike idma_memcpy_1d(), never polls for an idle channel (not even with STALLING=1), so it can
+ * queue behind transfers still in flight. Use idma_ticket_is_done() to wait for this transfer
+ * specifically. Parameters as for idma_memcpy_1d().
+ *
+ * @return The job id, or 0 with IDMA_MM=0.
+ */
+extern idma_ticket_t idma_submit_1d(uint8_t dir, uint32_t axi_addr, uint32_t obi_addr, uint32_t len);
+
+/**
+ * @brief Submit a 3-dimensional copy without waiting, and return its job id.
+ *
+ * Asynchronous counterpart of idma_memcpy_3d(), with the same parameters.
+ *
+ * @return The job id, or 0 with IDMA_MM=0.
+ */
+extern idma_ticket_t idma_submit_3d(uint8_t dir,
+                                    uint32_t axi_addr,
+                                    uint32_t obi_addr,
+                                    uint32_t row_bytes,
+                                    uint32_t axi_stride_2,
+                                    uint32_t obi_stride_2,
+                                    uint32_t reps_2,
+                                    uint32_t axi_stride_3,
+                                    uint32_t obi_stride_3,
+                                    uint32_t reps_3);
+
+/**
+ * @brief Whether the transfer with job id `ticket` on channel `dir` has completed.
+ *
+ * Compares against DONE_ID with wrap-around arithmetic.
+ *
+ * @return Non-zero once completed; always 0 for ticket 0 (and with IDMA_MM=0).
+ */
+extern uint32_t idma_ticket_is_done(uint8_t dir, idma_ticket_t ticket);
+
+/**
  * @brief Start a 1-dimensional collective (e.g. multicast) transfer from L1.
  *
  * Always uses the OBI to AXI (L1 to L2) channel and always programs it through the
