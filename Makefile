@@ -105,6 +105,8 @@ profile_cmo		?= 0
 profile_snc		?= 0
 maps_application_dir ?=
 maps_experiment_trace ?= 0
+maps_token_progress ?= 0
+maps_kernel_progress ?= 0
 mobilevit_slice_data ?=
 mobilevit_slice_tokens ?=
 
@@ -278,6 +280,8 @@ endif
 			 -DTEST_BUILD_BINARY_DIR=$(TEST_BUILD_BINARY_DIR) \
 			 -DCLEAR_BSS=$(clear_bss) \
 			 -DMAPS_EXPERIMENT_TRACE=$(maps_experiment_trace) \
+			 -DMAPS_TOKEN_PROGRESS=$(maps_token_progress) \
+			 -DMAPS_KERNEL_PROGRESS=$(maps_kernel_progress) \
 			 $(if $(maps_application_dir),-DMAPS_APPLICATION_DIR=$(maps_application_dir),) \
 			 $(if $(mobilevit_slice_data),-DMOBILEVIT_SLICE_DATA=$(mobilevit_slice_data),) \
 			 $(if $(mobilevit_slice_tokens),-DMOBILEVIT_SLICE_TOKENS=$(mobilevit_slice_tokens),) \
