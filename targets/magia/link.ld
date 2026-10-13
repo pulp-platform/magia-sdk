@@ -224,6 +224,19 @@ SECTIONS
         _tile_bss_end = . ;
     } > stack :NONE
 
+    /* Per-tile MAPS runtime state (e.g. the slice alias table) in the control core's private
+     * window, after .tile_bss and below the stacks. Not loaded and not zeroed: the runtime
+     * initializes it. It is too large for the fixed 1 KiB .tile_bss reservation. */
+    .tile_local (NOLOAD): {
+        . = ALIGN(4);
+        _tile_local_start = . ;
+        *(.tile_local .tile_local.*)
+        . = ALIGN(4);
+        _tile_local_end = . ;
+    } > stack :NONE
+    ASSERT(_tile_local_end <= ORIGIN(stack) + LENGTH(stack) - _min_stack - _tile_bss_size,
+           ".tile_local overlaps the per-hart stacks")
+
     /* Stack placed at the TOP of the CV32/PULP region so crt0 can compute
      * per-hart SP = stack - local_id * _stack_slice_size. */
     .stack ORIGIN(stack) + LENGTH(stack) - _min_stack - _tile_bss_size (NOLOAD): {
