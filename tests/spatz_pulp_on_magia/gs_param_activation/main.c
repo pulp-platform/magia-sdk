@@ -198,9 +198,6 @@ int main(void)
     perf_init();
     eu_init();
     idma_init();
-    eu_idma_init(0);
-    eu_spatz_init(0);
-    eu_pulp_init(0);
     spatz_init(SPATZ_BINARY_START);
     pulp_init(PULP_BINARY_START);
 
