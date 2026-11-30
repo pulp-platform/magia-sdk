@@ -142,6 +142,16 @@ SECTIONS
         *(.rodata.*)
     } > dataram :data
 
+    /* OpenMP offload table (HERO clang): one entry per "#pragma omp target"
+     * kernel. KEEP: with --gc-sections and OMP_SELF_TEST=OFF nobody references
+     * __start/__stop_omp_offloading_entries, so the table and the
+     * __omp_offloading_* kernels would be discarded; the RTEMS host reads
+     * the kernels from the .symtab of this ELF. */
+    omp_offloading_entries : {
+        . = ALIGN(4);
+        KEEP(*(omp_offloading_entries))
+    } > dataram :data
+
     .shbss :
     {
         . = ALIGN(4);
