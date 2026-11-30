@@ -1,7 +1,7 @@
 # Device-side OpenMP runtime for MAGIA (port of HERO libhero/src/device).
 # OBJECT, not STATIC: main() is defined here and called by the crt0 of `runtime`.
 
-option(OMP_SELF_TEST "omptarget: the device also acts as a fake host" ON)
+option(OMP_SELF_TEST "omptarget: the device also acts as a fake host" OFF)
 
 # Provides HERO_FOUND and omp_hero_kernels()
 include(${CMAKE_CURRENT_LIST_DIR}/hero_magia.cmake)
