@@ -66,6 +66,14 @@ _start:
   csrci   mstatus, 8
   csrw    mie, zero
 
+  # Trap vector: the .vectors table (32 x jal _magia_trap_entry, see below).
+  # CV32E40P keeps only mtvec[31:8] (vectored mode): .vectors must be 256-byte
+  # aligned (link.ld). mscratch != 0 marks a hart already in the trap handler.
+  la      t0, __magia_vectors
+  ori     t0, t0, 1
+  csrw    mtvec, t0
+  csrw    mscratch, zero
+
 #if defined(__riscv_f) && defined(__cv32e40p__)
   li      t0, 0x2000
   csrrs   zero, mstatus, t0
@@ -122,8 +130,14 @@ _fini:
   # These don't have to do anything since we use init_array/fini_array.
   ret
 
+  # magia_exit_code(a0 = code): ends the hart as a return from main (trap.c).
+  # Never returns.
+  .global magia_exit_code
+magia_exit_code:
+  mv   s0, a0
+
 exit:
- csrr    a0, mhartid 
+ csrr    a0, mhartid
  andi    s0, s0, 0x7ff
  li      a1, 0xCCff0000
  li      a2, 0x800
@@ -131,15 +145,44 @@ exit:
  add     a1, a1, a0
  add     a1, a1, a0
  sh      s0, 0(a1)
+1:
 #if CV32E40P == 1
  li      a1, 0x00000738
  cv.elw	 zero, 0(a1)
 #elif CV32E40X == 1
  wfi
 #endif
+ # Never fall through into the next function after a wake-up.
+ j       1b
+
+  # Trap entry (all exceptions and interrupts, from the .vectors table).
+  # sp is reset to the top of the tile stack: the trap never returns. A trap
+  # inside the handler (mscratch already set) parks the hart.
+  .global _magia_trap_entry
+_magia_trap_entry:
+  csrr    t0, mscratch
+  bnez    t0, 2f
+  li      t0, 1
+  csrw    mscratch, t0
+  la      sp, _stack_start
+  csrr    a0, mcause
+  csrr    a1, mepc
+  csrr    a2, mtval
+  la      t1, magia_trap_handler
+  jalr    ra, t1
+2:
+  j       2b
 
 .section .vectors, "ax"
 .option norvc;
+
+  # Vectored trap table at mtvec: exceptions use entry 0, interrupt n entry n
+  # (interrupts are disabled at boot, the other entries are a safety net).
+  .global __magia_vectors
+__magia_vectors:
+  .rept 32
+  jal x0, _magia_trap_entry
+  .endr
 
   .org 0x80
   jal x0, _start

@@ -55,6 +55,10 @@ SECTIONS
         KEEP(*(.vectors))
     } > instrram :text
 
+    /* crt0.S points mtvec at the trap table at the start of .vectors; CV32E40P
+     * keeps only mtvec[31:8], so the table must be 256-byte aligned. */
+    ASSERT((__magia_vectors & 0xFF) == 0, "__magia_vectors (mtvec) must be 256-byte aligned")
+
     .text : {
         . = ALIGN(4);
         _stext = .;
