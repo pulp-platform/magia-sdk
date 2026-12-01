@@ -98,6 +98,9 @@ compiler 		?= GCC_MULTILIB
 gui 			?= 0
 tiles 			?= 2
 spatz			?= 1
+# ubsan=1: UBSan on omptarget, the OpenMP test host code and the HERO device
+# kernels (CMake UBSAN); failed checks are printed by targets/magia/src/ubsan_minimal.c
+ubsan			?= 0
 # 1: OpenMP tests with the fake host on tile 0 (GVSoC alone, no RTEMS host)
 omp_self_test	?= 0
 clear_bss		?= 0
@@ -240,6 +243,7 @@ endif
 			 -DPROFILE_CMO=$(profile_cmo) \
 			 -DPROFILE_SNC=$(profile_snc) \
 			 -DSPATZ_TESTS=$(spatz) \
+			 -DUBSAN=$(ubsan) \
 			 -DOMP_SELF_TEST=$(if $(filter 1,$(omp_self_test)),ON,OFF) \
 			 -DSPATZ_VST_FENCE=$(spatz_vst_fence) \
 			 -DSPATZ_FPU_FENCE=$(spatz_fpu_fence) \

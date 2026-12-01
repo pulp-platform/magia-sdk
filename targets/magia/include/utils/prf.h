@@ -31,10 +31,18 @@
 #define MAXFLD 200
 #endif
 
+/* The formatter is SDK infrastructure, not code under test: it is never
+ * instrumented by UBSan (make build ubsan=1). printf() and prf() are static and
+ * end up in every file that includes tile.h; an instrumented copy adds ~11 KB
+ * to the 32 KB instrram. GCC and clang both support this attribute. */
+#ifndef MAGIA_NO_UBSAN
+#define MAGIA_NO_UBSAN __attribute__((no_sanitize("undefined")))
+#endif
+
 /* Convention note: "end" as passed in is the standard "byte after
  * last character" style, but...
  */
-static int reverse_and_pad(char *start, char *end, int minlen)
+static MAGIA_NO_UBSAN int reverse_and_pad(char *start, char *end, int minlen)
 {
     int len;
 
@@ -56,7 +64,7 @@ static int reverse_and_pad(char *start, char *end, int minlen)
  * using the digit characters 0-9a-z (i.e. base>36 will start writing
  * odd bytes), padding with leading zeros up to the minimum length.
  */
-static int to_x(char *buf, uint32_t n, int base, int minlen)
+static MAGIA_NO_UBSAN int to_x(char *buf, uint32_t n, int base, int minlen)
 {
     char *buf0 = buf;
 
@@ -69,12 +77,12 @@ static int to_x(char *buf, uint32_t n, int base, int minlen)
     return reverse_and_pad(buf0, buf, minlen);
 }
 
-static int to_udec(char *buf, uint32_t value, int precision)
+static MAGIA_NO_UBSAN int to_udec(char *buf, uint32_t value, int precision)
 {
     return to_x(buf, value, 10, precision);
 }
 
-static int to_dec(char *buf, int32_t value, int fplus, int fspace, int precision)
+static MAGIA_NO_UBSAN int to_dec(char *buf, int32_t value, int fplus, int fspace, int precision)
 {
     char *start = buf;
 
@@ -104,7 +112,7 @@ static int to_dec(char *buf, int32_t value, int fplus, int fspace, int precision
 #define MAXFP1    0xFFFFFFFF /* Largest # if first fp format */
 #define HIGHBIT64 (1ull << 63)
 
-static int
+static MAGIA_NO_UBSAN int
 to_float(char *buf, uint64_t double_temp, int c, int falt, int fplus, int fspace, int precision)
 {
     register int decexp;
@@ -287,7 +295,7 @@ to_float(char *buf, uint64_t double_temp, int c, int falt, int fplus, int fspace
     return buf - start;
 }
 
-static int to_octal(char *buf, uint32_t value, int alt_form, int precision)
+static MAGIA_NO_UBSAN int to_octal(char *buf, uint32_t value, int alt_form, int precision)
 {
     char *buf0 = buf;
 
@@ -302,7 +310,7 @@ static int to_octal(char *buf, uint32_t value, int alt_form, int precision)
     return (buf - buf0) + to_x(buf, value, 8, precision);
 }
 
-static int to_hex(char *buf, uint32_t value, int alt_form, int precision, int prefix)
+static MAGIA_NO_UBSAN int to_hex(char *buf, uint32_t value, int alt_form, int precision, int prefix)
 {
     int len;
     char *buf0 = buf;
@@ -320,7 +328,7 @@ static int to_hex(char *buf, uint32_t value, int alt_form, int precision, int pr
     return len + (buf - buf0);
 }
 
-static int prf(void (*func)(char), const char *format, va_list vargs)
+static MAGIA_NO_UBSAN int prf(void (*func)(char), const char *format, va_list vargs)
 {
     /*
      * Due the fact that buffer is passed to functions in this file,

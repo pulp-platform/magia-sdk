@@ -27,7 +27,7 @@
 #include "prf.h"
 #include "io.h"
 
-static int printf(const char *format, ...)
+static MAGIA_NO_UBSAN int printf(const char *format, ...)
 {
     va_list vargs;
     int r;
