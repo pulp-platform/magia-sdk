@@ -98,6 +98,8 @@ compiler 		?= GCC_MULTILIB
 gui 			?= 0
 tiles 			?= 2
 spatz			?= 1
+# 1: OpenMP tests with the fake host on tile 0 (GVSoC alone, no RTEMS host)
+omp_self_test	?= 0
 clear_bss		?= 0
 # 1 (default): dummy load after every vector store in the Spatz tasks (RTL VFU/VLSU deadlock workaround,
 # see targets/magia/include/utils/spatz_vst_fence.h)
@@ -238,6 +240,7 @@ endif
 			 -DPROFILE_CMO=$(profile_cmo) \
 			 -DPROFILE_SNC=$(profile_snc) \
 			 -DSPATZ_TESTS=$(spatz) \
+			 -DOMP_SELF_TEST=$(if $(filter 1,$(omp_self_test)),ON,OFF) \
 			 -DSPATZ_VST_FENCE=$(spatz_vst_fence) \
 			 -DSPATZ_FPU_FENCE=$(spatz_fpu_fence) \
 			 -DSPATZ_VLD_FENCE=$(spatz_vld_fence) \

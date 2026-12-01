@@ -29,12 +29,12 @@
  * Written at init only: size, element_size, data_v, data_p
  */
 struct ring_buf_producer {
-  uint32_t head;
-  uint32_t size;
-  uint32_t element_size;
-  uint32_t _reserved;
-  uint64_t data_v; /* host virtual address of the payload buffer */
-  uint64_t data_p; /* device-visible / physical address of the payload buffer */
+    uint32_t head;
+    uint32_t size;
+    uint32_t element_size;
+    uint32_t _reserved;
+    uint64_t data_v; /* host virtual address of the payload buffer */
+    uint64_t data_p; /* device-visible / physical address of the payload buffer */
 } __attribute__((aligned(HERO_CACHELINE_BYTES)));
 
 /**
@@ -42,7 +42,7 @@ struct ring_buf_producer {
  * Written by the consumer: tail
  */
 struct ring_buf_consumer {
-  uint32_t tail;
+    uint32_t tail;
 } __attribute__((aligned(HERO_CACHELINE_BYTES)));
 
 /**
@@ -52,8 +52,8 @@ struct ring_buf_consumer {
  * guaranteed by the padded producer size).
  */
 struct ring_buf {
-  struct ring_buf_producer prod;
-  struct ring_buf_consumer cons;
+    struct ring_buf_producer prod;
+    struct ring_buf_consumer cons;
 } __attribute__((aligned(HERO_CACHELINE_BYTES)));
 
 _Static_assert(sizeof(struct ring_buf_producer) % HERO_CACHELINE_BYTES == 0,
@@ -68,12 +68,12 @@ _Static_assert(offsetof(struct ring_buf, cons) % HERO_CACHELINE_BYTES == 0,
 /**
  * @brief Init the ring buffer. See `struct ring_buf` for details.
  */
-static inline void rb_init(volatile struct ring_buf *rb, uint32_t size,
-                           uint32_t element_size) {
-  rb->prod.head = 0;
-  rb->cons.tail = 0;
-  rb->prod.size = size;
-  rb->prod.element_size = element_size;
+static inline void rb_init(volatile struct ring_buf *rb, uint32_t size, uint32_t element_size)
+{
+    rb->prod.head         = 0;
+    rb->cons.tail         = 0;
+    rb->prod.size         = size;
+    rb->prod.element_size = element_size;
 }
 
 /**
@@ -81,19 +81,20 @@ static inline void rb_init(volatile struct ring_buf *rb, uint32_t size,
  *
  * @return 0 on success, -1 if empty
  */
-static inline int rb_host_get(volatile struct ring_buf *rb, void *el) {
-  uint32_t tail = rb->cons.tail;
-  uint32_t head = rb->prod.head;
-  if (tail == head) {
-    return -1;
-  }
-  for (uint32_t i = 0; i < rb->prod.element_size; i++) {
-    *((uint8_t *)el + i) =
-        *((uint8_t *)(uintptr_t)rb->prod.data_v + rb->prod.element_size * tail + i);
-  }
-  asm volatile("fence r,w");
-  rb->cons.tail = (tail + 1) % rb->prod.size;
-  return 0;
+static inline int rb_host_get(volatile struct ring_buf *rb, void *el)
+{
+    uint32_t tail = rb->cons.tail;
+    uint32_t head = rb->prod.head;
+    if (tail == head) {
+        return -1;
+    }
+    for (uint32_t i = 0; i < rb->prod.element_size; i++) {
+        *((uint8_t *)el + i) =
+            *((uint8_t *)(uintptr_t)rb->prod.data_v + rb->prod.element_size * tail + i);
+    }
+    asm volatile("fence r,w");
+    rb->cons.tail = (tail + 1) % rb->prod.size;
+    return 0;
 }
 
 /**
@@ -101,20 +102,21 @@ static inline int rb_host_get(volatile struct ring_buf *rb, void *el) {
  *
  * @return 0 on success, -1 if full
  */
-static inline int rb_host_put(volatile struct ring_buf *rb, void *el) {
-  uint32_t tail = rb->cons.tail;
-  uint32_t head = rb->prod.head;
-  uint32_t next_head = (head + 1) % rb->prod.size;
-  if (next_head == tail) {
-    return -1;
-  }
-  for (uint32_t i = 0; i < rb->prod.element_size; i++) {
-    *((uint8_t *)(uintptr_t)rb->prod.data_v + rb->prod.element_size * head + i) =
-        *((uint8_t *)el + i);
-  }
-  asm volatile("fence w,w");
-  rb->prod.head = next_head;
-  return 0;
+static inline int rb_host_put(volatile struct ring_buf *rb, void *el)
+{
+    uint32_t tail      = rb->cons.tail;
+    uint32_t head      = rb->prod.head;
+    uint32_t next_head = (head + 1) % rb->prod.size;
+    if (next_head == tail) {
+        return -1;
+    }
+    for (uint32_t i = 0; i < rb->prod.element_size; i++) {
+        *((uint8_t *)(uintptr_t)rb->prod.data_v + rb->prod.element_size * head + i) =
+            *((uint8_t *)el + i);
+    }
+    asm volatile("fence w,w");
+    rb->prod.head = next_head;
+    return 0;
 }
 
 /**
@@ -122,19 +124,20 @@ static inline int rb_host_put(volatile struct ring_buf *rb, void *el) {
  *
  * @return 0 on success, -1 if empty
  */
-static inline int rb_device_get(volatile struct ring_buf *rb, void *el) {
-  uint32_t tail = rb->cons.tail;
-  uint32_t head = rb->prod.head;
-  if (tail == head) {
-    return -1;
-  }
-  for (uint32_t i = 0; i < rb->prod.element_size; i++) {
-    *((uint8_t *)el + i) =
-        *((uint8_t *)(uintptr_t)rb->prod.data_p + rb->prod.element_size * tail + i);
-  }
-  asm volatile("fence r,w");
-  rb->cons.tail = (tail + 1) % rb->prod.size;
-  return 0;
+static inline int rb_device_get(volatile struct ring_buf *rb, void *el)
+{
+    uint32_t tail = rb->cons.tail;
+    uint32_t head = rb->prod.head;
+    if (tail == head) {
+        return -1;
+    }
+    for (uint32_t i = 0; i < rb->prod.element_size; i++) {
+        *((uint8_t *)el + i) =
+            *((uint8_t *)(uintptr_t)rb->prod.data_p + rb->prod.element_size * tail + i);
+    }
+    asm volatile("fence r,w");
+    rb->cons.tail = (tail + 1) % rb->prod.size;
+    return 0;
 }
 
 /**
@@ -142,18 +145,19 @@ static inline int rb_device_get(volatile struct ring_buf *rb, void *el) {
  *
  * @return 0 on success, -1 if full
  */
-static inline int rb_device_put(volatile struct ring_buf *rb, void *el) {
-  uint32_t tail = rb->cons.tail;
-  uint32_t head = rb->prod.head;
-  uint32_t next_head = (head + 1) % rb->prod.size;
-  if (next_head == tail) {
-    return -1;
-  }
-  for (uint32_t i = 0; i < rb->prod.element_size; i++) {
-    *((uint8_t *)(uintptr_t)rb->prod.data_p + rb->prod.element_size * head + i) =
-        *((uint8_t *)el + i);
-  }
-  asm volatile("fence w,w");
-  rb->prod.head = next_head;
-  return 0;
+static inline int rb_device_put(volatile struct ring_buf *rb, void *el)
+{
+    uint32_t tail      = rb->cons.tail;
+    uint32_t head      = rb->prod.head;
+    uint32_t next_head = (head + 1) % rb->prod.size;
+    if (next_head == tail) {
+        return -1;
+    }
+    for (uint32_t i = 0; i < rb->prod.element_size; i++) {
+        *((uint8_t *)(uintptr_t)rb->prod.data_p + rb->prod.element_size * head + i) =
+            *((uint8_t *)el + i);
+    }
+    asm volatile("fence w,w");
+    rb->prod.head = next_head;
+    return 0;
 }

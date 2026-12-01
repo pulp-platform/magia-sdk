@@ -1,5 +1,11 @@
-// test_offload.c - fake host for the OpenMP offload test on MAGIA v4 (1 tile).
-//                  Minimal version of HERO2/apps/omp/basic/offload_benchmark/main.c.
+// Copyright 2026 ETH Zurich, University of Bologna and Fondazione Chips-IT.
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+//
+// Francesco Seratini <francesco.seratini@chips.it>
+//
+// test_offload.c - fake host for the OpenMP offload test on MAGIA v4.
+//                  Minimal version of hero-tools/apps/omp/basic/offload_benchmark/main.c.
 //
 // The regions are those of src/kernels_omp.c:
 //
@@ -16,7 +22,7 @@
 //     allocate buffers in L2, copy data, build argbuf, send START,
 //     then read DONE and copy the results back.
 //
-// With a single tile there is no real host: the fake host queues all commands
+// There is no real host yet: the fake host (on tile 0) queues all commands
 // BEFORE the device loop starts and checks the results AFTER STOP.
 //
 // TODO(RTEMS host): this whole file is the host side simulated on the MAGIA core
@@ -25,9 +31,9 @@
 #include <stdint.h>
 #include "common/ringbuf.h"
 #include "offload_layout.h"
-#include "tile.h"              // magia-sdk: printf
+#include "tile.h" // magia-sdk: printf
 
-typedef void (*kernel_t)(uint64_t);      // wrapper signature (OmpKernelWrapper)
+typedef void (*kernel_t)(uint64_t); // wrapper signature (OmpKernelWrapper)
 
 // ===========================================================================
 // PART 1 - kernel lookup
@@ -40,56 +46,79 @@ typedef void (*kernel_t)(uint64_t);      // wrapper signature (OmpKernelWrapper)
 // __omp_offloading_* addresses from the MAGIA ELF symbol table (e.g. in the ELF loader).
 // ===========================================================================
 
-struct tgt_offload_entry {      // device-side %struct.__tgt_offload_entry (32 bit, 20 bytes)
-    void     *addr;             // wrapper address
-    char     *name;             // "__omp_offloading_<id>_regions_l<pragma line>"
-    uint32_t  size;
-    int32_t   flags;
-    int32_t   reserved;
+struct tgt_offload_entry { // device-side %struct.__tgt_offload_entry (32 bit, 20 bytes)
+    void *addr;            // wrapper address
+    char *name;            // "__omp_offloading_<id>_regions_l<pragma line>"
+    uint32_t size;
+    int32_t flags;
+    int32_t reserved;
 };
 // Defined by the linker for the "omp_offloading_entries" section
 extern struct tgt_offload_entry __start_omp_offloading_entries[];
 extern struct tgt_offload_entry __stop_omp_offloading_entries[];
 
-// Regions are identified by the line of their #pragma in src/kernels_omp.c
-// (the rest of the name depends on the file). Update these if those lines
-// move; the test prints the actual names.
-#define KERNEL_NOP_SUFFIX        "_l28"
-#define KERNEL_MAP_TO_SUFFIX     "_l32"
-#define KERNEL_MAP_TOFROM_SUFFIX "_l36"
+// The 3 regions are all in the host function regions() of src/kernels_omp.c,
+// so their names differ only by the line of the #pragma ("_regions_l<line>").
+// The lines change whenever the file is edited or formatted, their order does
+// not: the entries are sorted by line, the first is the nop region, then
+// map(to), then map(tofrom).
+#define N_KERNELS     3
+#define REGIONS_TAG   "_regions_l"
+#define REGIONS_TAG_N (sizeof(REGIONS_TAG) - 1)
 
-static int ends_with(const char *s, const char *suffix)
+// Line number after "_regions_l" in name, or -1 if name is not a regions() entry
+static int region_line(const char *name)
 {
-    const char *a = s, *b = suffix;
-    while (*a) a++;
-    while (*b) b++;
-    while (b > suffix) {
-        if (a == s || *--a != *--b)
-            return 0;
+    for (const char *p = name; *p; p++) {
+        uint32_t i = 0;
+        while (i < REGIONS_TAG_N && p[i] == REGIONS_TAG[i])
+            i++;
+        if (i == REGIONS_TAG_N) {
+            int line = 0;
+            for (p += REGIONS_TAG_N; *p >= '0' && *p <= '9'; p++)
+                line = line * 10 + (*p - '0');
+            return line;
+        }
     }
-    return 1;
-}
-
-static kernel_t find_kernel(const char *suffix)
-{
-    for (struct tgt_offload_entry *e = __start_omp_offloading_entries;
-         e < __stop_omp_offloading_entries; e++)
-        if (ends_with(e->name, suffix))
-            return (kernel_t)e->addr;
-    printf("[host] kernel not found: %s\n", suffix);
-    return 0;
+    return -1;
 }
 
 static void resolve_kernels(kernel_t *nop, kernel_t *map_to, kernel_t *map_tofrom)
 {
+    kernel_t k[N_KERNELS] = {0};
+    int line[N_KERNELS];
+    int n = 0;
+
     printf("[host] omp_offloading_entries table:\n");
     for (struct tgt_offload_entry *e = __start_omp_offloading_entries;
-         e < __stop_omp_offloading_entries; e++) {
+         e < __stop_omp_offloading_entries;
+         e++) {
         printf("[host]   0x%08x %s\n", (uint32_t)(uintptr_t)e->addr, e->name);
+        int l = region_line(e->name);
+        if (l < 0)
+            continue;
+        if (n == N_KERNELS) {
+            printf("[host] more than %d regions() entries\n", N_KERNELS);
+            n = 0; // reported below as missing kernels
+            break;
+        }
+        // insertion sort by line
+        int i = n++;
+        while (i > 0 && line[i - 1] > l) {
+            line[i] = line[i - 1];
+            k[i]    = k[i - 1];
+            i--;
+        }
+        line[i] = l;
+        k[i]    = (kernel_t)e->addr;
     }
-    *nop        = find_kernel(KERNEL_NOP_SUFFIX);
-    *map_to     = find_kernel(KERNEL_MAP_TO_SUFFIX);
-    *map_tofrom = find_kernel(KERNEL_MAP_TOFROM_SUFFIX);
+    if (n != N_KERNELS) {
+        printf("[host] found %d regions() entries, expected %d\n", n, N_KERNELS);
+        k[0] = k[1] = k[2] = 0;
+    }
+    *nop        = k[0];
+    *map_to     = k[1];
+    *map_tofrom = k[2];
 }
 
 // ===========================================================================
@@ -126,14 +155,15 @@ static void data_retrieve(void *host, uintptr_t dev, uint32_t size)
 // HERO: hero_dev_mbox_write (mailbox.c)
 static void host_mbox_write(uint32_t w)
 {
-    while (rb_host_put(h2a, &w)) { }
+    while (rb_host_put(h2a, &w)) {
+    }
 }
 
 // HERO: hero_dev_mbox_read (mailbox.c)
 // TODO(RTEMS host): make it blocking with a timeout, the device runs in parallel.
 static int host_mbox_read(uint32_t *w)
 {
-    return rb_host_get(a2h, w);       // 0 = read, -1 = empty
+    return rb_host_get(a2h, w); // 0 = read, -1 = empty
 }
 
 // Send part of __tgt_rtl_run_target_region (HERO rtl.cpp:457). HERO reuses a
@@ -145,16 +175,16 @@ static void run_region(void (*kernel)(uint64_t), uint32_t nargs, const uintptr_t
         argbuf[i] = (uint64_t)dev_ptrs[i];
 
     host_mbox_write(MBOX_DEVICE_START);
-    host_mbox_write((uint32_t)(uintptr_t)kernel);   // wrapper address
-    host_mbox_write((uint32_t)(uintptr_t)argbuf);   // argument buffer address
-    host_mbox_write(0);                             // miss handler count (unused)
+    host_mbox_write((uint32_t)(uintptr_t)kernel); // wrapper address
+    host_mbox_write((uint32_t)(uintptr_t)argbuf); // argument buffer address
+    host_mbox_write(0);                           // miss handler count (unused)
 }
 
 // ---------------------------------------------------------------------------
 // "Host program": the offload_benchmark regions, run once
 // ---------------------------------------------------------------------------
-static uint32_t tmp_1, tmp_2;            // host variables
-static uintptr_t tofrom_p1, tofrom_p2;   // their L2 copies for the tofrom region
+static uint32_t tmp_1, tmp_2;          // host variables
+static uintptr_t tofrom_p1, tofrom_p2; // their L2 copies for the tofrom region
 static kernel_t k_nop, k_map_to, k_map_tofrom;
 static int kernels_missing;
 #define N_REGIONS 4u
@@ -175,7 +205,7 @@ void fake_host_before(void)
     // hero_dev_init: create the two mailboxes (mailbox.c: hero_dev_alloc_mboxes)
     rb_init(h2a, OFL_RING_SLOTS, sizeof(uint32_t));
     rb_init(a2h, OFL_RING_SLOTS, sizeof(uint32_t));
-    h2a->prod.data_v = h2a->prod.data_p = OFL_H2A_DATA;   // virtual = physical with UMA
+    h2a->prod.data_v = h2a->prod.data_p = OFL_H2A_DATA; // virtual = physical with UMA
     a2h->prod.data_v = a2h->prod.data_p = OFL_A2H_DATA;
 
     resolve_kernels(&k_nop, &k_map_to, &k_map_tofrom);
@@ -204,7 +234,7 @@ void fake_host_before(void)
             tofrom_p2 = data_alloc(sizeof tmp_2);
             data_submit(tofrom_p1, &tmp_1, sizeof tmp_1);
             data_submit(tofrom_p2, &tmp_2, sizeof tmp_2);
-            uintptr_t ptrs[2] = { tofrom_p1, tofrom_p2 };
+            uintptr_t ptrs[2] = {tofrom_p1, tofrom_p2};
             run_region(k_map_tofrom, 2, ptrs);
             // the "from" copy-back is done in fake_host_after
         }
@@ -241,7 +271,7 @@ int fake_host_after(void)
         }
         host_mbox_read(&cycles);
         for (uint32_t i = 2; i < MBOX_DONE_WORDS; i++)
-            host_mbox_read(&w);                         // dma + 4 counters
+            host_mbox_read(&w); // dma + 4 counters
         printf("[host] region 0x%08x DONE, kernel cycles = 0x%08x\n", r, cycles);
     }
 
@@ -253,7 +283,7 @@ int fake_host_after(void)
         errors++;
     }
 
-    *(volatile uint32_t *)OFL_READY_FLAG = 0;          // clean up for the next run
+    *(volatile uint32_t *)OFL_READY_FLAG = 0; // clean up for the next run
 
     printf(errors ? "[host] TEST FAIL\n" : "[host] TEST PASS\n");
     return errors;
