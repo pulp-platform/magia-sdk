@@ -3,6 +3,8 @@ targets/*/include/addr_map/tile_config.h
 
 # Build
 build/
+# CMAKE_BUILDDIR variants (build_1tile, build_4tile_rtems, build_1tile_selftest, ...)
+/build_*/
 
 # CMake generated
 compile_commands.json
