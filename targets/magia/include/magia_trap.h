@@ -10,6 +10,7 @@
 
 /* Exit codes written to the test-end mailbox ((code & 0x7ff) ^ 0x800). */
 #define MAGIA_EXIT_TRAP   0x700u  /* | (mcause & 0x1f), | 0x20 for an interrupt */
+#define MAGIA_EXIT_UBSAN  0x6ffu  /* unrecoverable UBSan check (ubsan_minimal.c) */
 
 /* Ends the calling hart as exit(code) does (crt0.S): test-end mailbox + sleep. */
 void magia_exit_code(uint32_t code) __attribute__((noreturn));

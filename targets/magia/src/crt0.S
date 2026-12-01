@@ -130,8 +130,8 @@ _fini:
   # These don't have to do anything since we use init_array/fini_array.
   ret
 
-  # magia_exit_code(a0 = code): ends the hart as a return from main (trap.c).
-  # Never returns.
+  # magia_exit_code(a0 = code): ends the hart as a return from main (trap.c,
+  # ubsan_minimal.c). Never returns.
   .global magia_exit_code
 magia_exit_code:
   mv   s0, a0

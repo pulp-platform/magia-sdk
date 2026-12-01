@@ -18,9 +18,11 @@
  * (code & 0x7ff) ^ 0x800) and sleeps. Exit codes:
  *
  *   MAGIA_EXIT_TRAP | (mcause & 0x1f) [| 0x20 for an interrupt]   0x700..0x73f
+ *   MAGIA_EXIT_UBSAN (ubsan_minimal.c, unrecoverable check)        0x6ff
  *
  * printf() is not used: it is ~12 KB of the 32 KB instrram and the handler must
- * also work in tests that do not link it.
+ * also work in tests that do not link it. This file must NOT be built with
+ * -fsanitize=undefined.
  */
 
 #include <stdint.h>

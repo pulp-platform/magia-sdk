@@ -68,6 +68,13 @@ function(omp_hero_kernels out_obj src inc_dir)
     -hero1-I${inc_dir}
   )
 
+  # UBSan on the device code only (make build ubsan=1): each flag goes to the
+  # device compilation through -Xopenmp-target. The HERCULES passes keep the
+  # __ubsan_handle_* calls (32-bit i8* data, same ABI as GCC).
+  foreach(f ${MAGIA_UBSAN_FLAGS})
+    list(APPEND dev_flags -Xopenmp-target=${HERO_DEV_TRIPLE} ${f})
+  endforeach()
+
   add_custom_command(
     OUTPUT  ${b}.ll
     COMMAND ${HERO_CLANG} -c -emit-llvm -S -O2 -target ${HERO_HOST_TRIPLE}

@@ -63,7 +63,8 @@ int omp_get_num_threads(void) { return OMP_NUM_THREADS; }
 // (utils/printf.h) is static, so the kernel object cannot link against it.
 // Characters go one by one to PRINT_ADDR: tiles printing at the same time
 // interleave their output, serialize the calls (e.g. with omp barriers).
-int omp_magia_printf(const char *fmt, ...)
+/* Not instrumented by UBSan: it is a copy of the SDK printf (prf.h). */
+MAGIA_NO_UBSAN int omp_magia_printf(const char *fmt, ...)
 {
     va_list ap;
     int r;

@@ -68,8 +68,21 @@ if (COMPILER STREQUAL "GCC_PULP")
     set(ISA rv32imcxgap9)
 endif ()
 
+# UBSan (make build ubsan=1). Applied only where MAGIA_UBSAN_FLAGS is used:
+# omptarget, the OpenMP test host sources and the HERO device kernels
+# (omp_hero_kernels). Not to hal, drivers or the runtime sources (crt0.S, io.c,
+# trap.c, ubsan_minimal.c), which are compiled into every test. Failed checks
+# are printed by targets/magia/src/ubsan_minimal.c (no UBSan runtime in the
+# toolchains, -nostdlib).
+if(UBSAN)
+    set(MAGIA_UBSAN_FLAGS -fsanitize=undefined)
+else()
+    set(MAGIA_UBSAN_FLAGS "")
+endif()
+
 message(STATUS "[MAGIA-SDK] ABI                     : ${ABI}")
 message(STATUS "[MAGIA-SDK] ISA                     : ${ISA}")
+message(STATUS "[MAGIA-SDK] UBSAN                   : ${MAGIA_UBSAN_FLAGS}")
 if (${DISASSEMBLE_LIBRARIES})
     message(STATUS "[MAGIA-SDK] DISASSEMBLE_LIBRARIES : ON")
 else()

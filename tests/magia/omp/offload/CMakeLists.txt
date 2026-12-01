@@ -18,7 +18,10 @@ set(HOST_SRC ${CMAKE_CURRENT_LIST_DIR}/src/test_offload.c)
 add_executable(${TEST_NAME} ${HOST_SRC} ${KERNELS_OBJ})
 
 # Workaround for the CORE-V GCC xcvmem ICE: see OMP_ISA in omp/CMakeLists.txt.
-set_source_files_properties(${HOST_SRC} PROPERTIES COMPILE_OPTIONS "-march=${OMP_ISA}")
+# UBSan (make build ubsan=1) on the host sources only, not on the runtime
+# sources (crt0.S, io.c, trap.c, ubsan_minimal.c) compiled into the test.
+set(HOST_SRC_OPTIONS -march=${OMP_ISA} ${MAGIA_UBSAN_FLAGS})
+set_source_files_properties(${HOST_SRC} PROPERTIES COMPILE_OPTIONS "${HOST_SRC_OPTIONS}")
 
 target_link_libraries(${TEST_NAME} PUBLIC omptarget runtime hal)
 

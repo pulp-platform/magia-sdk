@@ -30,6 +30,9 @@ endif()
 target_include_directories(omptarget PRIVATE $<TARGET_PROPERTY:runtime,INTERFACE_INCLUDE_DIRECTORIES>)
 target_compile_options(omptarget PRIVATE $<TARGET_PROPERTY:runtime,INTERFACE_COMPILE_OPTIONS>)
 
+# UBSan (make build ubsan=1, see the top CMakeLists.txt); empty otherwise.
+target_compile_options(omptarget PRIVATE ${MAGIA_UBSAN_FLAGS})
+
 # Workaround for an internal compiler error in the SDK CORE-V GCC 14.1: with
 # xcvmem it emits register+register stores (cv.sb) in the byte copy of
 # rb_device_put (ringbuf.h) and crashes. Files including ringbuf.h are built
