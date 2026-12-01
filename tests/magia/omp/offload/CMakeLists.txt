@@ -8,9 +8,9 @@
 
 set(TEST_NAME test_omp_offload)
 
-set(KERNELS_OBJ ${CMAKE_CURRENT_BINARY_DIR}/kernels_omp.o)
+set(KERNELS_OBJ ${CMAKE_CURRENT_BINARY_DIR}/kernels_omp_parallel_sumvec.o)
 omp_hero_kernels(${KERNELS_OBJ}
-  ${CMAKE_CURRENT_LIST_DIR}/src/kernels_omp.c
+  ${CMAKE_CURRENT_LIST_DIR}/src/kernels_omp_parallel_sumvec.c
   ${CMAKE_CURRENT_LIST_DIR}/include)
 
 set(HOST_SRC ${CMAKE_CURRENT_LIST_DIR}/src/test_offload.c)
@@ -20,7 +20,7 @@ add_executable(${TEST_NAME} ${HOST_SRC} ${KERNELS_OBJ})
 # Workaround for the CORE-V GCC xcvmem ICE: see OMP_ISA in omp/CMakeLists.txt.
 set_source_files_properties(${HOST_SRC} PROPERTIES COMPILE_OPTIONS "-march=${OMP_ISA}")
 
-target_link_libraries(${TEST_NAME} PUBLIC omptarget runtime)
+target_link_libraries(${TEST_NAME} PUBLIC omptarget runtime hal)
 
 add_custom_command(
         TARGET ${TEST_NAME}

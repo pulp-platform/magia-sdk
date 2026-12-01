@@ -8,10 +8,17 @@ include(${CMAKE_CURRENT_LIST_DIR}/hero_magia.cmake)
 
 add_library(omptarget OBJECT
   src/omptarget_magia.c
+  src/kmp_magia.c
   src/sw_mailbox.c
 )
 
 target_include_directories(omptarget PUBLIC include)
+
+# fsync.h / eventunit.h (hal/include) for the multi-tile team. Include dirs
+# only, as for runtime below: hal -> fsync_lib/eu_lib link runtime PUBLIC, so
+# linking hal here would compile crt0.S and io.c into omptarget as well.
+# The test links hal (FractalSync + event unit drivers).
+target_include_directories(omptarget PRIVATE $<TARGET_PROPERTY:hal,INTERFACE_INCLUDE_DIRECTORIES>)
 
 if(OMP_SELF_TEST)
   target_compile_definitions(omptarget PRIVATE OFFLOAD_SELF_TEST)
