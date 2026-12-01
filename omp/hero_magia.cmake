@@ -8,13 +8,13 @@
 #
 # Toolchain build: source HERO2/scripts/setenv.sh && make hero-tc-llvm -> HERO2/install
 
-# HERO_INSTALL defaults to a local path of the author's machine: point it to
-# your HERO2/install, e.g. `export HERO_INSTALL=<path>` before `make build`
-# (or `cmake -DHERO_INSTALL=<path>`).
-if(DEFINED ENV{HERO_INSTALL})
+# HERO_INSTALL defaults to $HERO_INSTALL (set by HERO2/scripts/setenv.sh) when it
+# actually contains bin/clang, otherwise to ~/HERO2/install. Override with
+# `cmake -DHERO_INSTALL=<path> <build_dir>`.
+if(DEFINED ENV{HERO_INSTALL} AND EXISTS "$ENV{HERO_INSTALL}/bin/clang")
   set(_hero_default "$ENV{HERO_INSTALL}")
 else()
-  set(_hero_default "/data2/fseratini/HERO2/install")
+  set(_hero_default "$ENV{HOME}/HERO2/install")
 endif()
 set(HERO_INSTALL "${_hero_default}" CACHE PATH "HERO toolchain install dir (clang/llc/hc-omp-pass)")
 
@@ -34,9 +34,12 @@ set(HERO_MAGIA_MARCH "rv32imc" CACHE INTERNAL "")
 set(HERO_MAGIA_LLC_ATTR "+m,+c" CACHE INTERNAL "")
 
 # Used for headers only (stdint.h), no library is linked from it.
+# INTERNAL (always recomputed from HERO_INSTALL): a PATH cache entry would keep a
+# stale sysroot after HERO_INSTALL changes, and clang would silently fall back to
+# the host /usr/include.
 # TODO: switch to an rv32imc-ilp32 sysroot.
 set(HERO_MAGIA_SYSROOT "${HERO_INSTALL}/rv32imafd-ilp32d/riscv32-unknown-elf"
-    CACHE PATH "Device sysroot for the HERO clang (headers only)")
+    CACHE INTERNAL "Device sysroot for the HERO clang (headers only)")
 
 # Read by tests/magia/omp to decide whether to build the test
 if(EXISTS "${HERO_CLANG}" AND EXISTS "${HERO_HOP}")
