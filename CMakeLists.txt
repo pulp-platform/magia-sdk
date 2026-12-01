@@ -66,7 +66,16 @@ endif ()
 
 if (COMPILER STREQUAL "GCC_PULP")
     set(ISA rv32imcxgap9)
+elseif (COMPILER STREQUAL "LLVM")
+    set(ISA rv32imc_zicsr_zifencei_zfinx_zhinx_xcvalu_xcvbf_xcvbi_xcvbitmanip_xcvelw_xcvhwlp_xcvmac_xcvmem_xcvsimd_xcvhv_xcvbfv)
 endif ()
+
+if (COMPILER STREQUAL "LLVM")
+    set(OBJDUMP_ARCH_FLAGS "")
+else ()
+    set(OBJDUMP_ARCH_FLAGS "-Mmarch=${ISA}")
+endif ()
+
 
 message(STATUS "[MAGIA-SDK] ABI                     : ${ABI}")
 message(STATUS "[MAGIA-SDK] ISA                     : ${ISA}")

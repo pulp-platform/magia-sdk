@@ -5,7 +5,7 @@
 # ==============================================================================
 set(SPATZ_LLVM_PATH "$ENV{LLVM_INSTALL_DIR}" CACHE PATH "Path to Spatz LLVM installation")
 if(NOT SPATZ_LLVM_PATH)
-    set(SPATZ_LLVM_PATH "${CMAKE_SOURCE_DIR}/llvm/install" CACHE PATH "Path to Spatz LLVM installation" FORCE)
+    set(SPATZ_LLVM_PATH "${CMAKE_SOURCE_DIR}/cv32-toolchain" CACHE PATH "Path to Spatz LLVM installation" FORCE)
 endif()
 set(SPATZ_CLANG "${SPATZ_LLVM_PATH}/bin/clang" CACHE PATH "Path to Spatz clang")
 set(SPATZ_OBJCOPY "${SPATZ_LLVM_PATH}/bin/llvm-objcopy" CACHE PATH "Path to Spatz llvm-objcopy")
@@ -43,7 +43,7 @@ set(MAGIA_CV32_EXTRA_INCLUDE_DIRS
 # ISA setup [MAGIA/Makefile]
 set(CV32_ARCH rv CACHE STRING "CV32 ARCH prefix")
 set(CV32_XLEN 32 CACHE STRING "CV32 XLEN")
-if (${COMPILER_NAME} STREQUAL "riscv64-unknown-elf-gcc")
+if (${COMPILER_NAME} STREQUAL "riscv64-unknown-elf-gcc" OR ${COMPILER_NAME} STREQUAL "LLVM")
 set(CV32_XTEN imc_xcvalu_xcvbi_xcvbitmanip_xcvhwlp_xcvmac_xcvmem_xcvsimd_xcvelw_zfinx_zhinxmin CACHE STRING "PULP32 ISA extensions")
 else ()
 set(CV32_XTEN imcxgap9 CACHE STRING "PULP32 ISA extensions")

@@ -19,18 +19,35 @@
  * MAGIA Atomic Memory Operations Utils
  */
 
+/**
+ * @file
+ * @brief Atomic memory operation (RISC-V "A" extension) helpers for MAGIA tiles.
+ *
+ * Low-level inline-assembly helpers built on `amoadd.w`, `amoswap.w` and `lr.w`/`sc.w`:
+ * atomic add/increment, an MCS-style queue lock (amo_lock() / amo_unlock()) and a naive
+ * test-and-set spin lock (amo_lock_naive() / amo_unlock_naive()). Addresses are passed as plain
+ * 32-bit integers.
+ */
+
 #ifndef AMO_UTILS_H
 #define AMO_UTILS_H
 
 #include "magia_tile_utils.h"
 
+/** @brief Queue node used by the MCS-style lock amo_lock() / amo_unlock(). */
 typedef struct node {
-    struct node *next;
-    int locked;
+    struct node *next; ///< Next waiter in the lock queue (NULL if none has registered yet).
+    int locked;        ///< 1 while this node is waiting for the lock, set to 0 on hand-over.
 } lock_node;
 
 /**
- * Atomically increase the value stored in addr by an immediate value
+ * @brief Atomically increase the value stored in @p addr by an immediate value.
+ *
+ * Issues `amoadd.w`; the previous memory value is discarded.
+ *
+ * @param[in] addr       Address of the 32-bit word to update.
+ * @param[in] immediate  Value to add.
+ * @return Always 0.
  */
 int amo_add_immediate(uint32_t addr, uint32_t immediate)
 {
@@ -41,7 +58,11 @@ int amo_add_immediate(uint32_t addr, uint32_t immediate)
 }
 
 /**
- * Atomically increase the value in addr by 1
+ * @brief Atomically increase the value stored in @p addr by 1.
+ *
+ * Issues `amoadd.w` with an increment of 1; the previous memory value is discarded.
+ *
+ * @param[in] addr  Address of the 32-bit word to increment.
  */
 inline void amo_increment(volatile uint32_t addr)
 {
@@ -51,17 +72,23 @@ inline void amo_increment(volatile uint32_t addr)
 }
 
 /**
- * Atomic lock.
- * The lock is implemented as a linked list of lock_nodes + tail pointer.
- * The arguments are:
- * tail = the L1 pointer to the last lock_node that called this function on the lock.
- * mynode = the L1 pointer to the lock_node that wants to claim the lock.
- * First off, mynode will atomically swap tail's data (A) with his own pointer.
- * If the data received (A) is NULL, it means the lock's list was empty, therefore mynode now owns
- * the lock and returns. Otherwise, it means that the lock is in use. In this case: 1 - mynode will
- * set his own "lock" to 1. 2 - mynode sets itself as the "next" node to (A). 3 - mynode will wait
- * until his "lock" is set back to 0 by (A). Once "lock" is set to 0, mynode owns the lock, and can
- * return.
+ * @brief Acquire an MCS-style queue lock (atomic lock).
+ *
+ * The lock is implemented as a linked list of ::lock_node entries plus a tail pointer.
+ *
+ * First, @p mynode's `next` is set to NULL and @p mynode atomically swaps (`amoswap.w`) the
+ * tail's data (A) with its own pointer. If the data received (A) is NULL, the lock's list was
+ * empty, therefore @p mynode now owns the lock and the function returns. Otherwise the lock is in
+ * use, and:
+ *  1. @p mynode sets its own `locked` field to 1;
+ *  2. @p mynode sets itself as the `next` node of (A);
+ *  3. @p mynode spins until its `locked` field is set back to 0 by (A) in amo_unlock().
+ *
+ * Once `locked` is 0, @p mynode owns the lock and the function returns.
+ *
+ * @param[in] tail    L1 address of the tail pointer, i.e. of the word holding the last
+ *                    ::lock_node that called this function on the lock.
+ * @param[in] mynode  L1 address of the ::lock_node that wants to claim the lock.
  */
 void amo_lock(volatile uint32_t tail, volatile uint32_t mynode)
 {
@@ -82,14 +109,19 @@ void amo_lock(volatile uint32_t tail, volatile uint32_t mynode)
 }
 
 /**
- * Atomic unlock.
- * tail and mynode are the same as the previous call.
- * This function is paired to the previous lock function to free the lock owned by mynode.
- * First off, mynode will check if its "next" parameter has been changed by another lock_node.
- * If it is, then mynode has to set the "lock" parameter of the "next" lock_node to 0 to give him
- * the lock. Otherwise, it will try to atomically set the tail to NULL, to completely free the list.
- * In case this fails (because a new node has registered to the tail), then mynode will wait until
- * the new node changes his "next" pointer. Then, it will free the new lock_node, then return.
+ * @brief Release an MCS-style queue lock acquired with amo_lock() (atomic unlock).
+ *
+ * Paired with amo_lock() to free the lock owned by @p mynode.
+ *
+ * First, @p mynode checks whether its `next` field has been set by another ::lock_node.
+ * If it has, @p mynode sets the `locked` field of the `next` node to 0 to hand the lock over.
+ * Otherwise it tries to atomically set the tail to NULL (`lr.w` / `sc.w`, only if the tail still
+ * points to @p mynode) to completely free the list. If this fails (because a new node has
+ * registered to the tail), @p mynode waits until the new node sets its `next` pointer, then
+ * releases that node (sets its `locked` to 0) and returns.
+ *
+ * @param[in] tail    Same tail pointer address passed to amo_lock().
+ * @param[in] mynode  Same ::lock_node address passed to amo_lock().
  */
 void amo_unlock(volatile uint32_t tail, volatile uint32_t mynode)
 {
@@ -111,6 +143,14 @@ void amo_unlock(volatile uint32_t tail, volatile uint32_t mynode)
     ((volatile lock_node *)(mynode))->next->locked = 0;
 }
 
+/**
+ * @brief Acquire a naive test-and-set spin lock.
+ *
+ * Repeatedly atomically swaps (`amoswap.w`) the value 1 into the lock word until the previous
+ * value read back is 0.
+ *
+ * @param[in] tail  Address of the 32-bit lock word (0 = free, non-zero = taken).
+ */
 void amo_lock_naive(volatile uint32_t tail)
 {
     volatile uint32_t retval = 1;
@@ -123,6 +163,13 @@ void amo_lock_naive(volatile uint32_t tail)
     }
 }
 
+/**
+ * @brief Release a naive spin lock acquired with amo_lock_naive().
+ *
+ * Atomically swaps (`amoswap.w`) the value 0 into the lock word.
+ *
+ * @param[in] tail  Address of the 32-bit lock word.
+ */
 void amo_unlock_naive(volatile uint32_t tail)
 {
     volatile uint32_t retval = 0;

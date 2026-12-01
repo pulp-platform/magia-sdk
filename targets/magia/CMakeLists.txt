@@ -37,7 +37,6 @@ target_compile_options(runtime
   # io.c into calls to memset/memcpy/memmove (infinite self-recursion → stack
   # overflow). -ffreestanding does NOT disable this; -O2/-O3 enable
   # -ftree-loop-distribute-patterns which does the loop->libcall rewrite.
-  -fno-tree-loop-distribute-patterns
   -DEVAL=${EVAL}
   -DFSYNC_MM=${FSYNC_MM}
   -DIDMA_MM=${IDMA_MM}
@@ -56,11 +55,20 @@ target_compile_options(runtime
   PUBLIC
   -march=${ISA}
   -mabi=${ABI}
+  -mtune=cv32e40p
   -D__riscv__
   -fdata-sections -ffunction-sections #ZL-MOD 03072025
   -Wno-incompatible-pointer-types #ZL-MOD 03072025
   -Wno-int-conversion #ZL-MOD 03072025
 )
+
+if (NOT (${COMPILER_NAME} STREQUAL "LLVM"))
+target_compile_options(runtime
+  PUBLIC
+  -fno-tree-loop-distribute-patterns
+)
+endif ()
+
 
 target_link_options(runtime
   PUBLIC
@@ -68,6 +76,7 @@ target_link_options(runtime
   -Tlink.ld
   -march=${ISA}
   -mabi=${ABI}
+  -mtune=cv32e40p
   -nostartfiles
   -nostdlib
   -ffreestanding
@@ -75,6 +84,10 @@ target_link_options(runtime
   -Wno-int-conversion #ZL-MOD 03072025
   -Wl,--gc-sections #ZL-MOD 03072025
 )
+
+if (${COMPILER_NAME} STREQUAL "LLVM")
+target_link_libraries(runtime PUBLIC c clang_rt.builtins)
+endif ()
 
 # Build bootrom only when Spatz tests are enabled.
 if(SPATZ_TESTS)
