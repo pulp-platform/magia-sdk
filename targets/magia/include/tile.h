@@ -4,6 +4,27 @@
 //
 // Alberto Dequino <alberto.dequino@unibo.it>
 
+/**
+ * @file
+ * @brief Umbrella header for MAGIA tile software: includes all tile-level definitions and helpers.
+ *
+ * Pulls in, in order:
+ * - `stdint.h`, `stddef.h`;
+ * - regs/tile_ctrl.h (exit codes, IRQ ids, Event Unit bit map, iDMA / RedMulE / FractalSync /
+ *   collective / cluster EU register definitions);
+ * - addr_map/tile_addr_map.h (tile memory map, mesh/hart-id helpers, Event Unit register map);
+ * - utils/printf.h, utils/magia_tile_utils.h (MMIO accessors, CSR helpers), utils/magia_utils.h
+ *   (hart id, sync-id lookups, L1 base);
+ * - the low-level ISA helpers utils/idma_isa_utils.h, utils/redmule_isa_utils.h,
+ *   utils/fsync_isa_utils.h, utils/eu_isa_utils.h;
+ * - utils/performance_utils.h, utils/magia_spatz_utils.h, utils/magia_pulp_utils.h,
+ *   utils/alloc.h, utils/typedefs.h, utils/collective_utils.h;
+ * - utils/cluster_eu_isa_utils.h, only when PULP_CORE_COUNT != 0 (PULP cluster present);
+ * - utils/amo_utils.h, only when CV32E40X == 1.
+ *
+ * utils/attention_utils.h is intentionally not included (its include is commented out).
+ */
+
 #ifndef _TILE_INCLUDE_GUARD_
 #define _TILE_INCLUDE_GUARD_
 

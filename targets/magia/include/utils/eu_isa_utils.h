@@ -21,6 +21,19 @@
  * Supports RedMulE, FSync, iDMA and custom events
  */
 
+/**
+ * @file
+ * @brief Low-level Event Unit (EU) helpers for MAGIA tiles.
+ *
+ * Memory-mapped accessors for the tile Event Unit registers (event/IRQ masks, event buffer,
+ * software events) plus the wait strategies used by the eventunit32 driver: busy-wait polling on
+ * the event buffer and sleeping on the EU wait register through evt_read32().
+ *
+ * evt_read32() depends on build switches: with `STALLING == 0` it uses `cv.elw` when
+ * `CV32E40P == 1` or a plain `lw` when `CV32E40X == 1`; with any other core selection, or with
+ * `STALLING != 0`, it prints an error and does not access the Event Unit.
+ */
+
 #ifndef EVENT_UNIT_UTILS_H
 #define EVENT_UNIT_UTILS_H
 
@@ -32,8 +45,11 @@
 //=============================================================================
 
 /**
- * @brief Enable specific event types in Event Unit mask
- * @param event_mask Bitmask of events to enable
+ * @brief Enable specific event types in the Event Unit mask.
+ *
+ * Writes @p event_mask to EU_CORE_MASK_OR (sets the given bits, leaves the others unchanged).
+ *
+ * @param[in] event_mask  Bitmask of events to enable.
  */
 static inline void eu_enable_events(uint32_t event_mask)
 {
@@ -41,8 +57,11 @@ static inline void eu_enable_events(uint32_t event_mask)
 }
 
 /**
- * @brief Disable specific event types in Event Unit mask
- * @param event_mask Bitmask of events to disable
+ * @brief Disable specific event types in the Event Unit mask.
+ *
+ * Writes @p event_mask to EU_CORE_MASK_AND, which clears the given bits of the mask.
+ *
+ * @param[in] event_mask  Bitmask of events to disable.
  */
 static inline void eu_disable_events(uint32_t event_mask)
 {
@@ -50,8 +69,11 @@ static inline void eu_disable_events(uint32_t event_mask)
 }
 
 /**
- * @brief Enable IRQ for specific event types
- * @param irq_mask Bitmask of events that should trigger IRQ
+ * @brief Enable IRQ for specific event types.
+ *
+ * Writes @p irq_mask to EU_CORE_IRQ_MASK_OR (sets the given bits of the IRQ mask).
+ *
+ * @param[in] irq_mask  Bitmask of events that should trigger an IRQ.
  */
 static inline void eu_enable_irq(uint32_t irq_mask)
 {
@@ -59,8 +81,11 @@ static inline void eu_enable_irq(uint32_t irq_mask)
 }
 
 /**
- * @brief Disable IRQ for specific event types
- * @param irq_mask Bitmask of events that should not trigger IRQ
+ * @brief Disable IRQ for specific event types.
+ *
+ * Writes @p irq_mask to EU_CORE_IRQ_MASK_AND, which clears the given bits of the IRQ mask.
+ *
+ * @param[in] irq_mask  Bitmask of events that should no longer trigger an IRQ.
  */
 static inline void eu_disable_irq(uint32_t irq_mask)
 {
@@ -68,8 +93,8 @@ static inline void eu_disable_irq(uint32_t irq_mask)
 }
 
 /**
- * @brief Clear specific events from the buffer
- * @param event_mask Bitmask of events to clear
+ * @brief Clear specific events from the event buffer.
+ * @param[in] event_mask  Bitmask of events to clear (written to EU_CORE_BUFFER_CLEAR).
  */
 static inline void eu_clear_events(uint32_t event_mask)
 {
@@ -77,8 +102,8 @@ static inline void eu_clear_events(uint32_t event_mask)
 }
 
 /**
- * @brief Get current event buffer (all events)
- * @return 32-bit event buffer value
+ * @brief Get the current event buffer (all events).
+ * @return 32-bit event buffer value (EU_CORE_BUFFER).
  */
 static inline uint32_t eu_get_events(void)
 {
@@ -86,8 +111,8 @@ static inline uint32_t eu_get_events(void)
 }
 
 /**
- * @brief Get current event buffer with mask applied
- * @return 32-bit masked event buffer value
+ * @brief Get the current event buffer with the event mask applied.
+ * @return 32-bit masked event buffer value (EU_CORE_BUFFER_MASKED).
  */
 static inline uint32_t eu_get_events_masked(void)
 {
@@ -95,8 +120,8 @@ static inline uint32_t eu_get_events_masked(void)
 }
 
 /**
- * @brief Get current event buffer with IRQ mask applied
- * @return 32-bit IRQ-masked event buffer value
+ * @brief Get the current event buffer with the IRQ mask applied.
+ * @return 32-bit IRQ-masked event buffer value (EU_CORE_BUFFER_IRQ_MASKED).
  */
 static inline uint32_t eu_get_events_irq_masked(void)
 {
@@ -104,9 +129,13 @@ static inline uint32_t eu_get_events_irq_masked(void)
 }
 
 /**
- * @brief Check if specific events are present
- * @param event_mask Bitmask of events to check
- * @return Non-zero if any of the specified events are present
+ * @brief Check if specific events are present in the masked event buffer.
+ *
+ * Only events currently enabled in the event mask can be reported.
+ *
+ * @param[in] event_mask  Bitmask of events to check.
+ * @return EU_CORE_BUFFER_MASKED & @p event_mask: non-zero if any of the specified events are
+ *         present.
  */
 static inline uint32_t eu_check_events(uint32_t event_mask)
 {
@@ -115,9 +144,9 @@ static inline uint32_t eu_check_events(uint32_t event_mask)
 }
 
 /**
- * @brief Check if specific events are present on the full unmasked buffer
- * @param event_mask Bitmask of events to check
- * @return Non-zero if any of the specified events are present
+ * @brief Check if specific events are present in the full unmasked event buffer.
+ * @param[in] event_mask  Bitmask of events to check.
+ * @return EU_CORE_BUFFER & @p event_mask: non-zero if any of the specified events are present.
  */
 static inline uint32_t eu_check_events_buffer(uint32_t event_mask)
 {
@@ -129,10 +158,16 @@ static inline uint32_t eu_check_events_buffer(uint32_t event_mask)
 //=============================================================================
 
 /**
- * @brief Wait for events using polling mode
- * @param event_mask Bitmask of events to wait for
- * @param timeout_cycles Maximum cycles to wait (0 = infinite)
- * @return Non-zero if events detected, 0 if timeout
+ * @brief Wait for events using polling mode.
+ *
+ * Polls the unmasked event buffer, executing wait_nop(10) between checks and counting 10
+ * "cycles" per iteration (the count is in units of NOPs, not exact clock cycles). On detection
+ * the events are cleared from the buffer and disabled in the mask; on timeout they are only
+ * disabled.
+ *
+ * @param[in] event_mask      Bitmask of events to wait for.
+ * @param[in] timeout_cycles  Maximum cycles to wait (0 = infinite).
+ * @return The detected events (non-zero) if events were detected, 0 on timeout.
  */
 static inline uint32_t eu_wait_events_polling(uint32_t event_mask, uint32_t timeout_cycles)
 {
@@ -160,6 +195,21 @@ static inline uint32_t eu_wait_events_polling(uint32_t event_mask, uint32_t time
 // LOW-LEVEL HAL (PULP-compatible evt_read32)
 //=============================================================================
 
+/**
+ * @brief Read an Event Unit register with a load that may put the core to sleep.
+ *
+ * PULP-compatible low-level accessor used on the EU "wait" registers (e.g. EU_CORE_EVENT_WAIT),
+ * whose read sleeps the core until an event arrives. Variants:
+ *  - `STALLING == 0`, `CV32E40P == 1`: `cv.elw` (event load word);
+ *  - `STALLING == 0`, `CV32E40X == 1`: plain `lw`;
+ *  - `STALLING == 0`, any other core: prints "ERROR: Unrecognized control core selected." and
+ *    returns @p addr without accessing it;
+ *  - `STALLING != 0`: prints "ERROR: Do not use events in stalling mode!" and returns @p addr
+ *    without accessing it.
+ *
+ * @param[in] addr  Address of the Event Unit register to read.
+ * @return Value read from @p addr, or @p addr itself in the error variants.
+ */
 static inline unsigned int evt_read32(unsigned int addr)
 {
     unsigned int value = 0;
@@ -168,15 +218,26 @@ static inline unsigned int evt_read32(unsigned int addr)
     __asm__ __volatile__("cv.elw %0, 0(%1)" : "=r"(value) : "r"(addr) : "memory");
 #elif CV32E40X == 1
     __asm__ __volatile__("lw %0, 0(%1)" : "=r"(value) : "r"(addr) : "memory");
+#else
+    printf("ERROR: Unrecognized control core selected.\n");
+    return addr;
 #endif
+#else
+    printf("ERROR: Do not use events in stalling mode!\n");
+    return addr;
 #endif
     return value;
 }
 
 /**
- * @brief Wait for events using RISC-V WFE instruction
- * @param event_mask Bitmask of events to wait for
- * @return Non-zero if events detected
+ * @brief Wait for events by sleeping on the Event Unit (WFE mode).
+ *
+ * While none of the events is present in the unmasked event buffer, reads EU_CORE_EVENT_WAIT via
+ * evt_read32() to sleep until an event arrives. Then clears the events from the buffer and
+ * disables them in the mask. There is no timeout.
+ *
+ * @param[in] event_mask  Bitmask of events to wait for.
+ * @return Always 1.
  */
 static inline uint32_t eu_wait_events_wfe(uint32_t event_mask)
 {
@@ -190,11 +251,16 @@ static inline uint32_t eu_wait_events_wfe(uint32_t event_mask)
 }
 
 /**
- * @brief Generic wait function with selectable mode
- * @param event_mask Bitmask of events to wait for
- * @param mode Wait mode (polling, WFE, etc.)
- * @param timeout_cycles Timeout in cycles (polling mode only, 0 = infinite)
- * @return Non-zero if events detected, 0 if timeout
+ * @brief Generic wait function with selectable mode.
+ *
+ * Enables @p event_mask in the event mask, then waits with eu_wait_events_polling() (mode 0) or
+ * eu_wait_events_wfe() (mode 1). Prints an error on polling timeout or on an unrecognized mode
+ * (in which case the events are disabled again).
+ *
+ * @param[in] event_mask      Bitmask of events to wait for.
+ * @param[in] mode            Wait mode: 0 = polling, 1 = WFE (see eu_wait_mode_t).
+ * @param[in] timeout_cycles  Timeout in cycles (polling mode only, 0 = infinite).
+ * @return 1 if events were detected, 0 on timeout or unrecognized mode.
  */
 static inline uint32_t eu_wait_events(uint32_t event_mask, int mode, uint32_t timeout_cycles)
 {
@@ -222,8 +288,8 @@ static inline uint32_t eu_wait_events(uint32_t event_mask, int mode, uint32_t ti
 //=============================================================================
 
 /**
- * @brief Check Event Unit clock status
- * @return Non-zero if Event Unit clock is enabled
+ * @brief Check the Event Unit core clock status.
+ * @return Bit 0 of EU_CORE_STATUS: non-zero if the clock is enabled.
  */
 static inline uint32_t eu_clock_is_enabled(void)
 {
@@ -235,8 +301,11 @@ static inline uint32_t eu_clock_is_enabled(void)
 //=============================================================================
 
 /**
- * @brief Trigger a software event
- * @param sw_event_id Software event ID (0-7 typically)
+ * @brief Trigger a software event.
+ *
+ * Writes 1 to EU_CORE_TRIGG_SW_EVENT + 4 * @p sw_event_id. IDs >= 8 are silently ignored.
+ *
+ * @param[in] sw_event_id  Software event ID (0-7).
  */
 static inline void eu_trigger_sw_event(uint32_t sw_event_id)
 {
@@ -246,9 +315,13 @@ static inline void eu_trigger_sw_event(uint32_t sw_event_id)
 }
 
 /**
- * @brief Trigger software event and wait for response
- * @param sw_event_id Software event ID
- * @return Event buffer value after wake-up
+ * @brief Trigger a software event and wait for a response.
+ *
+ * Reads EU_CORE_TRIGG_SW_EVENT_WAIT + 4 * @p sw_event_id (generate event + sleep) with a plain
+ * MMIO load. IDs >= 8 are ignored.
+ *
+ * @param[in] sw_event_id  Software event ID (0-7).
+ * @return Event buffer value after wake-up, or 0 if @p sw_event_id >= 8.
  */
 static inline uint32_t eu_trigger_sw_event_wait(uint32_t sw_event_id)
 {

@@ -11,6 +11,22 @@
 // This is a WIP and might be redundant, as the moment of writing there is only one FSync
 // configuration tested on MAGIA.
 
+/**
+ * @file
+ * @brief fsync32 driver: implementation of the HAL FractalSync API (fsync.h).
+ *
+ * Defines the `fsync32_*` functions and, at the end of the file, exports each HAL name of fsync.h
+ * as a GCC alias of the matching driver function (`__attribute__((alias("fsync32_...")))`, also
+ * marked `used` and with default visibility). The weak stubs in hal/src/fsync.c are commented
+ * out, so these aliases are the only definitions of the HAL symbols; `fsync_lib` is linked into
+ * `hal` on the `magia` target.
+ *
+ * All barriers go through `fsync(id, aggregate)` from utils/fsync_isa_utils.h (custom
+ * instruction with `FSYNC_MM=0`, memory-mapped registers otherwise; busy-waits for completion
+ * with `STALLING=1`). Even barrier ids use the horizontal tree, odd ids the vertical tree; bit `j`
+ * of the aggregate selects tree level `j`.
+ */
+
 #include <stdint.h>
 #include "fsync32.h"
 #include "regs/tile_ctrl.h"
@@ -20,6 +36,13 @@
 #include "utils/printf.h"
 #include "utils/magia_utils.h"
 
+/**
+ * @brief Driver implementation of fsync_init().
+ *
+ * Enables the IRQ_FSYNC_DONE interrupt line in the core's `mie` CSR.
+ *
+ * @return Always 0.
+ */
 int fsync32_init()
 {
     irq_en(1 << IRQ_FSYNC_DONE);
@@ -27,15 +50,18 @@ int fsync32_init()
 }
 
 /**
- * Synchronize the tile with the others of the selected synchronization tree level.
+ * @brief Synchronize the tile with the others of the selected synchronization tree level.
+ *
  * Level 0 will synchronize with the neighbor tile.
  * Increasing the level will synchronize with more neighborhoods following the fsync tree.
  * At maximum level (log_2(N_tiles)) the entire mesh is synchronized.
+ * Issues fsync(dir, mask) where `mask` has the `level + 1` lowest bits set.
  * Uncomment the asm volatile line only if you enabled interrupt mode when building the MAGIA
  * architecture.
  *
- * @param level Tree level over which synchronize.
- * @param dir Direction of the tree, 0 = Horizontal 1 = Vertical
+ * @param[in] level  Tree level over which synchronize (must be < MAX_SYNC_LVL).
+ * @param[in] dir    Direction of the tree, 0 = Horizontal 1 = Vertical.
+ * @return 0 on success or when MESH_2_POWER == 0, 1 if `level` >= MAX_SYNC_LVL (error printed).
  */
 int fsync32_sync_level(uint32_t level, uint8_t dir)
 {
@@ -54,13 +80,17 @@ int fsync32_sync_level(uint32_t level, uint8_t dir)
 }
 
 /**
- * Gets the group ID of the the tile ID in the selected synchronization level on the fsync tree.
- * When calling sync_level(level, dir), all the tiles with the same group ID of that level will
- * synchronize, as long as the tree direction is the same.
+ * @brief Get the group ID of the tile ID in the selected synchronization level on the fsync tree.
  *
- * @param level Synch level to get the horizzontal group ID from.
- * @param id Tile ID we want to know the synch group of.
- * @param dir Synchronization tree direction 0 = Horizontal 1 = Vertical
+ * When calling sync_level(level, dir), all the tiles with the same group ID of that level will
+ * synchronize, as long as the tree direction is the same. The X and Y coordinates are shifted
+ * right alternately (X first for the horizontal tree, Y first for the vertical one) as the level
+ * grows, and combined as `x_group + y_group * groups_per_row`.
+ *
+ * @param[in] level  Synch level to get the group ID from.
+ * @param[in] id     Tile ID we want to know the synch group of.
+ * @param[in] dir    Synchronization tree direction 0 = Horizontal 1 = Vertical.
+ * @return The group ID, or -1 if `dir` is not 0 or 1 (error printed).
  */
 int fsync32_getgroup_level(uint32_t level, uint32_t id, uint8_t dir)
 {
@@ -78,12 +108,16 @@ int fsync32_getgroup_level(uint32_t level, uint32_t id, uint8_t dir)
 }
 
 /**
- * Synchronize the tile with the others of the same mesh row.
+ * @brief Synchronize the tile with the others of the same mesh row.
+ *
  * ID is the tile row id multiplied by 2 (even=horizontal fsync).
  * Rows past the middle point can use the same ID as the ones before it.
  * Aggregate is 1 in even levels, 0 in odd levels.
  * Since each architecture rows/columns are a power of 2 (up to 32), I'm shifting 2 bits for each
  * power difference. It just works - Todd howard
+ * No-op on a single-row mesh.
+ *
+ * @return Always 0.
  */
 int fsync32_sync_row()
 {
@@ -97,7 +131,12 @@ int fsync32_sync_row()
 }
 
 /**
- * Synchronize the tile with the others of the same mesh column.
+ * @brief Synchronize the tile with the others of the same mesh column.
+ *
+ * Same scheme as fsync32_sync_row() on the vertical tree: ID is the tile column id (modulo half
+ * the columns) times 2 plus 1. No-op on a single-column mesh.
+ *
+ * @return Always 0.
  */
 int fsync32_sync_col()
 {
@@ -111,7 +150,12 @@ int fsync32_sync_col()
 }
 
 /**
- * Synchronize the tile with the others of the diagonal.
+ * @brief Synchronize the tile with the others of the (main) diagonal.
+ *
+ * Uses barrier id 0 with the odd tree levels set in the aggregate.
+ *
+ * @return 0 on success or when MESH_2_POWER == 0, 1 if the tile is not on the diagonal
+ *         (error printed).
  */
 int fsync32_sync_diag()
 {
@@ -126,14 +170,19 @@ int fsync32_sync_diag()
 }
 
 /**
- * Synchronizes an arbitrary subset of tiles listed by a vector.
- * This algorithm follows the same logic you should be utilizing for writing the fsync function on
- * your own, but it does it automatically.
+ * @brief Synchronize an arbitrary subset of tiles listed by a vector.
  *
- * @param ids Vector list of the ids of the tiles we want to synchronize.
- * @param n_tiles Number of tiles to be synchronized.
- * @param dir Fractalsync tree direction (0=horizontal, 1=vertical)
- * @param bid Barrier ID for synchronization
+ * This algorithm follows the same logic you should be utilizing for writing the fsync function on
+ * your own, but it does it automatically. With `n_tiles <= 2` and a direct neighbour in the list,
+ * a level-0 neighbour barrier (id 0/2 horizontal, 1/3 vertical) is used and `dir`/`bid` are
+ * ignored. Otherwise, for each listed tile, the lowest level at which it shares a group with the
+ * caller is OR-ed into the aggregate and the barrier id is `bid * 2 + dir`.
+ *
+ * @param[in] ids      Vector list of the ids of the tiles we want to synchronize.
+ * @param[in] n_tiles  Number of tiles to be synchronized.
+ * @param[in] dir      Fractalsync tree direction (0=horizontal, 1=vertical).
+ * @param[in] bid      Barrier ID for synchronization.
+ * @return 0 if a barrier was issued or MESH_2_POWER == 0, 1 if the aggregate is empty.
  */
 int fsync32_sync(uint32_t *ids, uint8_t n_tiles, uint8_t dir, uint8_t bid)
 {
@@ -182,7 +231,12 @@ int fsync32_sync(uint32_t *ids, uint8_t n_tiles, uint8_t dir, uint8_t bid)
 }
 
 /**
- * Synchronizes with the tile on the left.
+ * @brief Synchronize with the tile on the left.
+ *
+ * Issues a level-0 barrier on the horizontal tree: id 0 if both tiles share the level-0 group,
+ * id 2 otherwise.
+ *
+ * @return 0 on success or when MESH_2_POWER == 0, 1 if the tile is in the first column.
  */
 int fsync32_sync_left()
 {
@@ -199,7 +253,12 @@ int fsync32_sync_left()
 }
 
 /**
- * Synchronizes with the tile on the right.
+ * @brief Synchronize with the tile on the right.
+ *
+ * Issues a level-0 barrier on the horizontal tree: id 0 if both tiles share the level-0 group,
+ * id 2 otherwise.
+ *
+ * @return 0 on success or when MESH_2_POWER == 0, 1 if the tile is in the last column.
  */
 int fsync32_sync_right()
 {
@@ -216,7 +275,12 @@ int fsync32_sync_right()
 }
 
 /**
- * Synchronizes with the tile above.
+ * @brief Synchronize with the tile above.
+ *
+ * Issues a level-0 barrier on the vertical tree: id 1 if both tiles share the level-0 group,
+ * id 3 otherwise.
+ *
+ * @return 0 on success or when MESH_2_POWER == 0, 1 if the tile is in the first row.
  */
 int fsync32_sync_up()
 {
@@ -234,7 +298,12 @@ int fsync32_sync_up()
 }
 
 /**
- * Synchronizes with the tile below.
+ * @brief Synchronize with the tile below.
+ *
+ * Issues a level-0 barrier on the vertical tree: id 1 if both tiles share the level-0 group,
+ * id 3 otherwise.
+ *
+ * @return 0 on success or when MESH_2_POWER == 0, 1 if the tile is in the last row.
  */
 int fsync32_sync_down()
 {
@@ -252,7 +321,11 @@ int fsync32_sync_down()
 }
 
 /**
- * Synchronizes the entire mesh.
+ * @brief Synchronize the entire mesh.
+ *
+ * Sets all MAX_SYNC_LVL levels in the aggregate; the barrier id choice is explained below.
+ *
+ * @return Always 0 (nothing is issued when MAX_SYNC_LVL == 0).
  */
 int fsync32_sync_global()
 {
@@ -279,16 +352,29 @@ int fsync32_sync_global()
     return 0;
 }
 
+/** @brief Level-0 horizontal-neighbour barrier (id _FS_HNBR_ID, aggregate _FS_HNBR_AGGR). */
 void fsync32_hnbr()
 {
+    if (MESH_2_POWER == 0)
+        return;
     fsync(_FS_HNBR_ID, _FS_HNBR_AGGR);
 }
 
+/** @brief Level-0 vertical-neighbour barrier (id _FS_VNBR_ID, aggregate _FS_VNBR_AGGR). */
 void fsync32_vnbr()
 {
+    if (MESH_2_POWER == 0)
+        return;
     fsync(_FS_VNBR_ID, _FS_VNBR_AGGR);
 }
 
+/**
+ * @brief Horizontal-ring barrier.
+ *
+ * Tiles in the first/last column issue the row barrier (id row_id_lookup(y), aggregate
+ * _FS_RC_LVL); the others issue id _FS_HRING_ID with _FS_HRING_AGGR. No-op when
+ * MESH_2_POWER == 0.
+ */
 void fsync32_hring()
 {
     if (MESH_2_POWER == 0)
@@ -304,6 +390,13 @@ void fsync32_hring()
     }
 }
 
+/**
+ * @brief Vertical-ring barrier.
+ *
+ * Tiles in the first/last row issue the column barrier (id col_id_lookup(x), aggregate
+ * _FS_RC_LVL); the others issue id _FS_VRING_ID with _FS_VRING_AGGR. No-op when
+ * MESH_2_POWER == 0.
+ */
 void fsync32_vring()
 {
     if (MESH_2_POWER == 0)
@@ -319,6 +412,10 @@ void fsync32_vring()
     }
 }
 
+// HAL bindings: the public HAL names (documented in the HAL header) are defined here as
+// aliases of / wrappers around the driver functions above. They are hidden from Doxygen so
+// that these re-declarations do not appear as separate, undocumented members.
+/// @cond HAL_ALIASES
 extern int fsync_init() __attribute__((alias("fsync32_init"), used, visibility("default")));
 extern int fsync_sync_level(uint32_t level, uint8_t dir)
     __attribute__((alias("fsync32_sync_level"), used, visibility("default")));
@@ -343,3 +440,4 @@ extern void fsync_hnbr() __attribute__((alias("fsync32_hnbr"), used, visibility(
 extern void fsync_vnbr() __attribute__((alias("fsync32_vnbr"), used, visibility("default")));
 extern void fsync_hring() __attribute__((alias("fsync32_hring"), used, visibility("default")));
 extern void fsync_vring() __attribute__((alias("fsync32_vring"), used, visibility("default")));
+/// @endcond

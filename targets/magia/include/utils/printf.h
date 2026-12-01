@@ -20,6 +20,14 @@
  *
  * PRINTF
  */
+
+/**
+ * @file
+ * @brief printf() front end that prints through the simulator print port.
+ *
+ * Wraps the prf() formatting engine (prf.h) with pputc() (io.h) as output callback. The
+ * function is `static`, so each translation unit that includes this header gets its own copy.
+ */
 #ifndef PRINTF_H
 #define PRINTF_H
 
@@ -27,6 +35,15 @@
 #include "prf.h"
 #include "io.h"
 
+/**
+ * @brief Print a formatted string to the print port.
+ *
+ * See prf() for the supported format syntax.
+ *
+ * @param[in] format printf-style format string.
+ * @param[in] ...    Arguments for the conversions in @p format.
+ * @return Number of characters printed, or -1 on a formatting error.
+ */
 static int printf(const char *format, ...)
 {
     va_list vargs;

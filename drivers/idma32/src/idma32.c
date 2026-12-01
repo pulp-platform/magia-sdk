@@ -11,6 +11,23 @@
 // This is a WIP and might be redundant, as the moment of writing there is only one IDMA
 // configuration tested on MAGIA.
 
+/**
+ * @file
+ * @brief idma32 driver: implementation of the HAL iDMA API (idma.h).
+ *
+ * Defines the `idma32_*` functions and, at the end of the file, exports each HAL name of idma.h
+ * as a GCC alias of the matching driver function (`__attribute__((alias("idma32_...")))`, also
+ * marked `used` and with default visibility). The weak stubs in the HAL are commented out, so
+ * these aliases are the only definitions of the HAL symbols; `idma_lib` is linked into `hal` on
+ * the `magia` target.
+ *
+ * `IDMA_MM` selects the programming interface: 0 uses the custom iDMA RISC-V instructions
+ * (`idma_conf_in/out()`, `idma_set_*_in/out()`, `idma_start_in/out()`) and returns 0, otherwise the
+ * memory-mapped registers (`idma_mm_*()`) are used and the job id read from NEXT_ID is returned.
+ * In both cases the transfer is configured as 3-D with unused dimensions set to 1 repetition.
+ * With `STALLING=1` the start helpers busy-wait until the channel is idle.
+ */
+
 #include <stdint.h>
 #include "idma32.h"
 #include "regs/tile_ctrl.h"
@@ -19,6 +36,13 @@
 // #include "utils/tinyprintf.h"
 #include "utils/printf.h"
 
+/**
+ * @brief Driver implementation of idma_init().
+ *
+ * Enables the IRQ_A2O_DONE and IRQ_O2A_DONE interrupt lines in the core's `mie` CSR.
+ *
+ * @return Always 0.
+ */
 int idma32_init()
 {
     uint32_t index = (1 << IRQ_A2O_DONE) | (1 << IRQ_O2A_DONE);
@@ -31,12 +55,13 @@ int idma32_init()
 } */
 
 /**
- * Start 1-dimensional memory copy
+ * @brief Start 1-dimensional memory copy (driver implementation of idma_memcpy_1d()).
  *
- * @param dir Copy Direction. 0 = AXI to OBI (L2 to L1), !0 = OBI to AXI (L1 to L2).
- * @param axi_addr AXI/L2 memory address of first element.
- * @param obi_addr OBI/L1 memory address of first element.
- * @param len Byte length of memory block to transfer.
+ * @param[in] dir       Copy Direction. 0 = AXI to OBI (L2 to L1), !0 = OBI to AXI (L1 to L2).
+ * @param[in] axi_addr  AXI/L2 memory address of first element.
+ * @param[in] obi_addr  OBI/L1 memory address of first element.
+ * @param[in] len       Byte length of memory block to transfer.
+ * @return The hardware job id with IDMA_MM != 0, otherwise 0.
  */
 int idma32_memcpy_1d(uint8_t dir, uint32_t axi_addr, uint32_t obi_addr, uint32_t len)
 {
@@ -71,15 +96,19 @@ int idma32_memcpy_1d(uint8_t dir, uint32_t axi_addr, uint32_t obi_addr, uint32_t
 }
 
 /**
- * Start 2-dimensional memory copy.
+ * @brief Start 2-dimensional memory copy (driver implementation of idma_memcpy_2d()).
  *
- * @param dir Copy Direction. 0 = AXI to OBI (L2 to L1), !0 = OBI to AXI (L1 to L2).
- * @param axi_addr AXI/L2 memory address of first element.
- * @param obi_addr OBI/L1 memory address of first element.
- * @param len Byte length of memory block to transfer for each repetition.
- * @param std Offset to add to the memory address (axi_addr or obi_addr) to calculate the start of
- * the next memory block.
- * @param reps Number of repetitions.
+ * The stride `std` is applied to the AXI-side address, while the OBI-side address advances by
+ * `len` after each block (contiguous in L1).
+ *
+ * @param[in] dir       Copy Direction. 0 = AXI to OBI (L2 to L1), !0 = OBI to AXI (L1 to L2).
+ * @param[in] axi_addr  AXI/L2 memory address of first element.
+ * @param[in] obi_addr  OBI/L1 memory address of first element.
+ * @param[in] len       Byte length of memory block to transfer for each repetition.
+ * @param[in] std       Offset to add to the AXI memory address to calculate the start of the next
+ *                      memory block.
+ * @param[in] reps      Number of repetitions.
+ * @return The hardware job id with IDMA_MM != 0, otherwise 0.
  */
 int idma32_memcpy_2d(
     uint8_t dir, uint32_t axi_addr, uint32_t obi_addr, uint32_t len, uint32_t std, uint32_t reps)
@@ -118,15 +147,18 @@ int idma32_memcpy_2d(
 }
 
 /**
- * Start 2-dimensional memory copy with independent strides on the AXI and the OBI side.
+ * @brief Start 2-dimensional memory copy with independent strides on the AXI and the OBI side.
  *
- * @param dir Copy Direction. 0 = AXI to OBI (L2 to L1), !0 = OBI to AXI (L1 to L2).
- * @param axi_addr AXI/L2 memory address of first element.
- * @param obi_addr OBI/L1 memory address of first element.
- * @param len Byte length of memory block to transfer for each repetition.
- * @param axi_std Offset added to the AXI address after each block (may be 0).
- * @param obi_std Offset added to the OBI address after each block (may be 0).
- * @param reps Number of repetitions.
+ * Driver implementation of idma_memcpy_2d_strided().
+ *
+ * @param[in] dir       Copy Direction. 0 = AXI to OBI (L2 to L1), !0 = OBI to AXI (L1 to L2).
+ * @param[in] axi_addr  AXI/L2 memory address of first element.
+ * @param[in] obi_addr  OBI/L1 memory address of first element.
+ * @param[in] len       Byte length of memory block to transfer for each repetition.
+ * @param[in] axi_std   Offset added to the AXI address after each block (may be 0).
+ * @param[in] obi_std   Offset added to the OBI address after each block (may be 0).
+ * @param[in] reps      Number of repetitions.
+ * @return The hardware job id with IDMA_MM != 0, otherwise 0.
  */
 int idma32_memcpy_2d_strided(uint8_t dir,
                              uint32_t axi_addr,
@@ -166,17 +198,27 @@ int idma32_memcpy_2d_strided(uint8_t dir,
 }
 
 /**
- * Start 1-dimensional collective transaction.
+ * @brief Start 1-dimensional collective transaction (driver implementation of
+ *        idma_collective_1d()).
  *
- * @param axi_addr AXI destination address of first element.
- * @param obi_addr OBI/L1 source address of first element.
- * @param len Byte length of memory block to transfer.
- * @param mask Multicast mask selecting the destination tiles.
- * @param coll_op Collective operation (0 = unicast, 1 = multicast).
+ * Uses the L1->L2 channel through the memory-mapped registers, writing `mask` 
+ * to MULTICAST_MASK and `coll_op` to COLLECTIVE_SEL before launching.
+ * These registers are left set after the call.
+ *
+ * @param[in] axi_addr  AXI destination address of first element.
+ * @param[in] obi_addr  OBI/L1 source address of first element.
+ * @param[in] len       Byte length of memory block to transfer.
+ * @param[in] mask      Multicast mask selecting the destination tiles.
+ * @param[in] coll_op   Collective operation (0 = unicast, 1 = multicast).
+ * @return The hardware job id of the transfer, or -1 in case of error.
  */
 int idma32_collective_1d(
     uint32_t axi_addr, uint32_t obi_addr, uint32_t len, uint32_t mask, uint32_t coll_op)
 {
+#if IDMA_MM == 0
+    printf("ERROR: Collective operations are memory mapped only.\n");
+    return -1;
+#else
     const uint32_t dir = 1; // OBI to AXI (L1 to L2)
     idma_mm_conf(dir, 0, 0, 0, 0, 0, 0, 3);
     idma_mm_set_addr_len(dir, axi_addr, obi_addr, len);
@@ -185,17 +227,27 @@ int idma32_collective_1d(
     idma_mm_set_multicast_mask(dir, mask);
     idma_mm_set_collective_sel(dir, coll_op);
     return (int)idma_mm_start(dir);
+#endif
 }
 
 /**
- * Reads the DONE_ID register of the channel of `dir`: the id of the last job
- * it has completed.
+ * @brief Read the DONE_ID register of the channel of `dir`.
+ *
+ * Driver implementation of idma_done_id(): returns the id of the last job the channel has
+ * completed (memory-mapped read, independent of IDMA_MM).
+ *
+ * @param[in] dir  Channel: 0 = AXI to OBI (L2 to L1), non-zero = OBI to AXI (L1 to L2).
+ * @return The id of the last completed job on that channel.
  */
 uint32_t idma32_done_id(uint8_t dir)
 {
     return mmio32(IDMA_DONE_ID_ADDR(dir, 0));
 }
 
+// HAL bindings: the public HAL names (documented in the HAL header) are defined here as
+// aliases of / wrappers around the driver functions above. They are hidden from Doxygen so
+// that these re-declarations do not appear as separate, undocumented members.
+/// @cond HAL_ALIASES
 extern int idma_init() __attribute__((alias("idma32_init"), used, visibility("default")));
 extern int idma_memcpy_1d(uint8_t dir, uint32_t axi_addr, uint32_t obi_addr, uint32_t len)
     __attribute__((alias("idma32_memcpy_1d"), used, visibility("default")));
@@ -215,3 +267,4 @@ extern int idma_collective_1d(
     __attribute__((alias("idma32_collective_1d"), used, visibility("default")));
 extern uint32_t idma_done_id(uint8_t dir)
     __attribute__((alias("idma32_done_id"), used, visibility("default")));
+/// @endcond

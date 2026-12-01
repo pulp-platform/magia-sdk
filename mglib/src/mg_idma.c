@@ -4,14 +4,20 @@
 //
 // Francesco Conti <f.conti@unibo.it>
 
+/**
+ * @file
+ * @brief mglib iDMA wrappers: launch transfers through the iDMA HAL and stamp the events.
+ *
+ * The id returned by the HAL launch is the hardware job id (NEXT_ID); a full hardware job queue
+ * stalls the launch itself, so no software backpressure is needed here. mg_idma_wait() lives in
+ * mg_idma.h as a static inline.
+ */
+
 #include <stdint.h>
 #include "mg_idma.h"
 #include "addr_map/tile_addr_map.h"
 
-// The id returned by the HAL launch is the hardware job id (NEXT_ID); a full
-// hardware job queue stalls the launch itself, so no software backpressure is
-// needed here.
-
+// Launch a 1D transfer with idma_memcpy_1d() and stamp `event` with its job id.
 void mg_idma_memcpy_1d(eu_wait_mode_t mode,
                        uint8_t dir,
                        uint32_t axi_addr,
@@ -24,6 +30,7 @@ void mg_idma_memcpy_1d(eu_wait_mode_t mode,
     mg_event_init(event, idma_memcpy_1d(dir, axi_addr, obi_addr, len), callback);
 }
 
+// Launch a 2D transfer with idma_memcpy_2d() and stamp `event` with its job id.
 void mg_idma_memcpy_2d(eu_wait_mode_t mode,
                        uint8_t dir,
                        uint32_t axi_addr,
@@ -38,6 +45,10 @@ void mg_idma_memcpy_2d(eu_wait_mode_t mode,
     mg_event_init(event, idma_memcpy_2d(dir, axi_addr, obi_addr, len, std, reps), callback);
 }
 
+/*
+ * Launch a two-stride 2D transfer with idma_memcpy_2d_strided() and stamp `event` with
+ * its job id.
+ */
 void mg_idma_memcpy_2d_strided(eu_wait_mode_t mode,
                                uint8_t dir,
                                uint32_t axi_addr,
@@ -55,9 +66,24 @@ void mg_idma_memcpy_2d_strided(eu_wait_mode_t mode,
                   callback);
 }
 
-// Push one L1 block to the `n` tiles (of this tile's row or column) at mesh
-// positions 0..n-1 except `me`, which are `tile_std` bytes of L1 apart starting
-// at `first`: one 2D job for the tiles before `me` and one for those after it.
+/**
+ * @brief Push one L1 block to all tiles of a row or column except this one.
+ *
+ * Pushes the block to the `n` tiles (of this tile's row or column) at mesh positions 0..n-1
+ * except `me`, which are `tile_std` bytes of L1 apart starting at `first`: one 2D L1 -> remote
+ * job (source stride 0) for the tiles before `me` and one for those after it. `event` ends up
+ * holding the id of the last job issued, and is left untouched if neither job is issued.
+ *
+ * @param[in]  mode      Unused.
+ * @param[in]  first     Destination address in the tile at position 0.
+ * @param[in]  tile_std  Distance in bytes between the destination addresses of adjacent tiles.
+ * @param[in]  me        Position of this tile in the row / column (skipped).
+ * @param[in]  n         Number of tiles in the row / column.
+ * @param[in]  obi_addr  Source address in this tile's L1.
+ * @param[in]  len       Bytes to copy to each tile.
+ * @param[out] event     Event stamped with the last issued job id.
+ * @param[in]  callback  Callback stored in `event`.
+ */
 static void mg_idma_mcast(eu_wait_mode_t mode,
                           uint32_t first,
                           uint32_t tile_std,
@@ -81,6 +107,11 @@ static void mg_idma_mcast(eu_wait_mode_t mode,
     }
 }
 
+/**
+ * @brief Read the `mhartid` CSR (the global tile id of this core).
+ *
+ * @return The hart id.
+ */
 static inline __ALWAYS_INLINE_ uint32_t mg_idma_hartid(void)
 {
     uint32_t hartid;
@@ -88,6 +119,12 @@ static inline __ALWAYS_INLINE_ uint32_t mg_idma_hartid(void)
     return hartid;
 }
 
+/*
+ * Row multicast: compute the row's destination addresses and call mg_idma_mcast().
+ *
+ * The destination offset is `dst_addr` relative to this tile's L1 base; the stride is the L1
+ * distance between tiles (0, y) and (1, y).
+ */
 void mg_idma_mcast_row(eu_wait_mode_t mode,
                        uint8_t dir,
                        uint32_t dst_addr,
@@ -105,6 +142,12 @@ void mg_idma_mcast_row(eu_wait_mode_t mode,
     mg_idma_mcast(mode, first, std, x, MESH_X_TILES, obi_addr, len, event, callback);
 }
 
+/*
+ * Column multicast: compute the column's destination addresses and call mg_idma_mcast().
+ *
+ * The destination offset is `dst_addr` relative to this tile's L1 base; the stride is the L1
+ * distance between tiles (0, x) and (1, x).
+ */
 void mg_idma_mcast_col(eu_wait_mode_t mode,
                        uint8_t dir,
                        uint32_t dst_addr,

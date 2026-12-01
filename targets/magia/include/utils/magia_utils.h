@@ -20,6 +20,11 @@
  * MAGIA Utils
  */
 
+/**
+ * @file
+ * @brief Tile-level utilities: per-hart print macros, hart id, FractalSync id lookups, L1 base.
+ */
+
 #ifndef MAGIA_UTILS_H
 #define MAGIA_UTILS_H
 
@@ -27,11 +32,11 @@
 #include "addr_map/tile_addr_map.h"
 #include "regs/tile_ctrl.h"
 
-#define h_pprintf(x) (h_psprint(get_hartid(), x))
-#define n_pprintf(x) (n_psprint(get_hartid(), x))
-#define pprintf(x)   (psprint(get_hartid(), x))
-#define pprintln     (pprintf("\n"))
-
+/**
+ * @brief Read the hart id of the calling core (mhartid CSR).
+ *
+ * @return Value of mhartid.
+ */
 inline uint32_t get_hartid()
 {
     uint32_t hartid;
@@ -39,7 +44,15 @@ inline uint32_t get_hartid()
     return hartid;
 }
 
-// Lookup table indicating the id of row synchronization
+/**
+ * @brief Lookup table indicating the id of row synchronization.
+ *
+ * Returns an even FractalSync id: `2 * hartid_y` for the first half of the rows
+ * (hartid_y < MESH_Y_TILES / 2), `2 * (hartid_y - MESH_Y_TILES / 2)` for the second half.
+ *
+ * @param[in] hartid_y Y coordinate (row index) of the tile.
+ * @return Row synchronization id.
+ */
 inline uint32_t row_id_lookup(volatile uint32_t hartid_y)
 {
     if (hartid_y < MESH_Y_TILES / 2)
@@ -48,7 +61,15 @@ inline uint32_t row_id_lookup(volatile uint32_t hartid_y)
         return 2 * (hartid_y - MESH_Y_TILES / 2);
 }
 
-// Lookup table indicating the id of column synchronization
+/**
+ * @brief Lookup table indicating the id of column synchronization.
+ *
+ * Returns an odd FractalSync id: `2 * hartid_x + 1` for the first half of the columns
+ * (hartid_x < MESH_X_TILES / 2), `2 * (hartid_x - MESH_X_TILES / 2) + 1` for the second half.
+ *
+ * @param[in] hartid_x X coordinate (column index) of the tile.
+ * @return Column synchronization id.
+ */
 inline uint32_t col_id_lookup(volatile uint32_t hartid_x)
 {
     if (hartid_x < MESH_X_TILES / 2)
@@ -57,6 +78,12 @@ inline uint32_t col_id_lookup(volatile uint32_t hartid_x)
         return 2 * (hartid_x - MESH_X_TILES / 2) + 1;
 }
 
+/**
+ * @brief Compute the base address of a tile's L1 data region.
+ *
+ * @param[in] hartid Tile hart id.
+ * @return `L1_BASE + hartid * L1_TILE_OFFSET`.
+ */
 inline uint32_t get_l1_base(uint32_t hartid)
 {
     return L1_BASE + hartid * L1_TILE_OFFSET;
