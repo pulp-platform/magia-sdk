@@ -1,1 +1,2 @@
 add_subdirectory(hello_spatz_redmule_pulp)
+add_subdirectory(gs_view_clip_transform_fp16)
