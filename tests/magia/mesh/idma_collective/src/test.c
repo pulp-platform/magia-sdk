@@ -13,7 +13,7 @@
 
 #define WAIT_MODE WFE
 
-inline void clear_buffer(uint32_t buffy)
+static inline void clear_buffer(uint32_t buffy)
 {
     for (uint32_t i = 0; i < N_ELEMS; i++)
         mmio16(buffy + 2 * i) = 0;
