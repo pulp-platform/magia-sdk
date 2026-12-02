@@ -14,14 +14,14 @@
  *
  * Defines the out-of-line `eu32_*` functions and, at the end of the file, binds the HAL names of
  * eventunit.h to them: most are GCC aliases (`__attribute__((alias("eu32_...")))`, marked `used`
- * with default visibility); eu_redmule_wait(), eu_idma_wait_a2o() and eu_idma_wait_o2a() are thin
- * wrappers around the `static inline` versions in eventunit32.h. The HAL has no weak defaults for
+ * with default visibility); eu_redmule_wait(), eu_idma_wait_a2o(), eu_idma_wait_o2a() and eu_idma_wait() 
+ * are wrappers of the `static inline` versions in eventunit32.h. The HAL has no weak defaults for
  * these symbols; `eu_lib` is linked into `hal` on the `magia` target.
  *
  * Waits use eu_wait_events() with a 1M-cycle timeout (POLLING mode only); queries read the raw
  * event buffer with eu_get_events() / eu_check_events_buffer(). The FSync functions short-circuit
- * when `MESH_2_POWER == 0`. `PROFILE_CMI`, `PROFILE_CMO` and `PROFILE_SNC` add end-of-phase
- * timestamps after the waits noted below.
+ * when `MESH_2_POWER == 0` as it is a standalone tile without a fractal tree. 
+ * `PROFILE_CMI`, `PROFILE_CMO` and `PROFILE_SNC` add end-of-phase timestamps after the waits noted below.
  */
 
 #include <stdint.h>
@@ -284,11 +284,6 @@ uint32_t eu32_spatz_is_done()
 // aliases of / wrappers around the driver functions above. They are hidden from Doxygen so
 // that these re-declarations do not appear as separate, undocumented members.
 /// @cond HAL_ALIASES
-extern void eu_init() __attribute__((alias("eu32_init"), used, visibility("default")));
-extern uint32_t eu_pulp_wait(eu_wait_mode_t mode)
-    __attribute__((alias("eu32_pulp_wait"), used, visibility("default")));
-// eu32_redmule_wait is now a static inline (see eventunit32.h), so it cannot be an
-// alias target; expose the external symbol via a thin wrapper for legacy/test callers.
 uint32_t __attribute__((used, visibility("default"))) eu_redmule_wait(eu_wait_mode_t mode)
 {
     return eu32_redmule_wait(mode);
@@ -304,6 +299,13 @@ uint32_t __attribute__((used, visibility("default"))) eu_idma_wait_o2a(eu_wait_m
 {
     return eu32_idma_wait_o2a(mode);
 }
+uint32_t __attribute__((used, visibility("default"))) eu_idma_wait(eu_wait_mode_t mode)
+{
+    return eu32_idma_wait(mode);
+}
+extern void eu_init() __attribute__((alias("eu32_init"), used, visibility("default")));
+extern uint32_t eu_pulp_wait(eu_wait_mode_t mode)
+    __attribute__((alias("eu32_pulp_wait"), used, visibility("default")));
 extern uint32_t eu_fsync_wait(eu_wait_mode_t mode)
     __attribute__((alias("eu32_fsync_wait"), used, visibility("default")));
 extern uint32_t eu_spatz_wait(eu_wait_mode_t mode)

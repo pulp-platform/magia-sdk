@@ -27,8 +27,9 @@
  *
  * Derived from the Wind River / Zephyr minimal libc formatter. prf() parses a printf-style
  * format string and emits every output character through a caller-supplied per-character
- * callback (printf() in printf.h passes pputc()). All helpers are `static` and the file is
- * meant to be included by a single printf front end.
+ * callback (printf() in src/printf.c passes pputc()). All helpers (character classification,
+ * decimal parsing, 64-bit fixed-point arithmetic and the number conversions) are `static` and
+ * the file is meant to be included only by that single printf front end.
  *
  * Supported conversions: `%c %d %i %u %o %x %X %p %s %n %%` and the floating-point
  * conversions `%e %E %f %F %g %G` (formatted from the IEEE-754 double bit pattern without
@@ -49,6 +50,141 @@
 #ifndef MAXFLD
 #define MAXFLD 200 ///< Maximum formatted field length (conversion buffer is MAXFLD + 1 bytes).
 #endif
+
+/**
+ * @brief Check whether a character is a decimal digit ('0'..'9').
+ *
+ * @param[in] a Character to test.
+ * @return Non-zero if @p a is a digit, 0 otherwise.
+ */
+static inline int isdigit(int a)
+{
+    return (((unsigned)(a) - '0') < 10);
+}
+
+/**
+ * @brief Parse a decimal number from a format string and advance the cursor (non-standard).
+ *
+ * Unlike the standard atoi(), parsing starts at the character *before* @p *sptr (the caller
+ * has already consumed the first digit). On return @p *sptr points to the first non-digit
+ * character. No sign or overflow handling is done.
+ *
+ * @param[in,out] sptr Pointer to the string cursor; advanced past the parsed digits.
+ * @return Parsed value.
+ */
+static int atoi(const char **sptr)
+{
+    register const char *p;
+    register int i;
+
+    i = 0;
+    p = *sptr;
+    p--;
+    while (isdigit(((int)*p)))
+        i = 10 * i + *p++ - '0';
+    *sptr = p;
+    return i;
+}
+
+/**
+ * @brief Check whether a character is an upper-case ASCII letter ('A'..'Z').
+ *
+ * @param[in] a Character to test.
+ * @return Non-zero if @p a is upper case, 0 otherwise.
+ */
+static inline int isupper(int a)
+{
+    return ((unsigned)(a) - 'A') < 26;
+}
+
+/**
+ * @brief Shift a 64-bit value right by one bit, rounding (adds back the shifted-out LSB).
+ *
+ * @param[in,out] v Value to shift.
+ */
+static void rlrshift(uint64_t *v)
+{
+    *v = (*v & 1) + (*v >> 1);
+}
+
+/**
+ * @brief Divide a 64-bit value by five in place, with rounding.
+ *
+ * Tiny integer divide-by-five routine.  The full 64 bit division
+ * implementations in libgcc are very large on some architectures, and
+ * currently nothing in Zephyr pulls it into the link.  So it makes
+ * sense to define this much smaller special case here to avoid
+ * including it just for printf.
+ *
+ * It works by iteratively dividing the most significant 32 bits of
+ * the 64 bit value by 5.  This will leave a remainder of 0-4
+ * (i.e. three significant bits), ensuring that the top 29 bits of the
+ * remainder are zero for the next iteration.  Thus in the second
+ * iteration only 35 significant bits remain, and in the third only
+ * six.  This was tested exhaustively through the first ~10B values in
+ * the input space, and for ~2e12 (4 hours runtime) random inputs
+ * taken from the full 64 bit space.
+ *
+ * @param[in,out] v Value to divide; replaced by round(*v / 5).
+ */
+static void ldiv5(uint64_t *v)
+{
+    uint32_t i, hi;
+    uint64_t rem = *v, quot = 0, q;
+    static const char shifts[] = {32, 3, 0};
+
+    /* Usage in this file wants rounded behavior, not truncation.  So add
+     * two to get the threshold right.
+     */
+    rem += 2;
+
+    for (i = 0; i < 3; i++) {
+        hi = rem >> shifts[i];
+        q  = (uint64_t)(hi / 5) << shifts[i];
+        rem -= q * 5;
+        quot += q;
+    }
+
+    *v = quot;
+}
+
+/**
+ * @brief Extract the next decimal digit from a 4.60 fixed-point fraction.
+ *
+ * Multiplies the fraction by 10, returns the integer part (top 4 bits) as an ASCII digit and
+ * keeps the remaining fraction. Once @p digit_count reaches 0, only '0' is returned.
+ *
+ * @param[in,out] fr          Fixed-point fraction (top 4 bits integer part).
+ * @param[in,out] digit_count Remaining significant digits; decremented per extracted digit.
+ * @return ASCII digit character.
+ */
+static char get_digit(uint64_t *fr, int *digit_count)
+{
+    int rval;
+
+    if (*digit_count > 0) {
+        *digit_count -= 1;
+        *fr  = *fr * 10;
+        rval = ((*fr >> 60) & 0xF) + '0';
+        *fr &= 0x0FFFFFFFFFFFFFFFull;
+    } else
+        rval = '0';
+    return (char)(rval);
+}
+
+/**
+ * @brief Convert a NUL-terminated string to upper case in place (ASCII 'a'..'z' only).
+ *
+ * @param[in,out] buf String to convert.
+ */
+static void uc(char *buf)
+{
+    for (/**/; *buf; buf++) {
+        if (*buf >= 'a' && *buf <= 'z') {
+            *buf += 'A' - 'a';
+        }
+    }
+}
 
 /**
  * @brief Zero-pad a digit string to a minimum length, NUL-terminate it and reverse it in place.
