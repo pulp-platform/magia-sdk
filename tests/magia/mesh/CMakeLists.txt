@@ -3,6 +3,10 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Alberto Dequino <alberto.dequino@unibo.it>
+
+# UBSan on the mesh tests (make build ubsan=1; empty otherwise)
+add_compile_options(${MAGIA_UBSAN_FLAGS})
+
 add_subdirectory(hello_world)
 add_subdirectory(fsync_levels)
 add_subdirectory(fsync_rc)
