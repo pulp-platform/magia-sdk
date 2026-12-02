@@ -23,7 +23,7 @@
 
 /**
  * @file
- * @brief Minimal freestanding libc routines (memset, strchr, memcpy, memmove, __errno).
+ * @brief Minimal freestanding libc routines (memset, strchr, memchr, memcpy, memmove, __errno).
  *
  * Strong definitions of the routines declared in utils/io.h, used by the printf engine and
  * by bare-metal code that is linked without a C library.
@@ -50,7 +50,12 @@ void *memset(void *m, int c, size_t n)
     return m;
 }
 
-/** @brief Locate the first occurrence of a character in a string. */
+/** @brief Locate the first occurrence of a character in a string. 
+ *
+ * @param[in] s String to search.
+ * @param[in] c Character to find.
+ * @return Pointer to the first matching character, or NULL if not found.
+ */
 char *strchr(const char *s, int c)
 {
     char tmp = (char)c;
@@ -59,6 +64,31 @@ char *strchr(const char *s, int c)
         s++;
 
     return (*s == tmp) ? (char *)s : NULL;
+}
+
+/**
+ * @brief Locate the first occurrence of a byte in a memory block (standard memchr()).
+ *
+ * Also needed because compilers may emit memchr() calls on their own, e.g. clang rewrites
+ * strchr() on a constant string into memchr().
+ *
+ * @param[in] s Memory block to search.
+ * @param[in] c Byte to find (converted to unsigned char).
+ * @param[in] n Number of bytes to search.
+ * @return Pointer to the first matching byte, or NULL if not found within @p n bytes.
+ */
+void *memchr(const void *s, int c, size_t n)
+{
+    const unsigned char *p = (const unsigned char *)s;
+    unsigned char uc       = (unsigned char)c;
+
+    while (n--) {
+        if (*p == uc)
+            return (void *)p;
+        p++;
+    }
+
+    return NULL;
 }
 
 /**

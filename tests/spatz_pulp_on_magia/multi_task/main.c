@@ -184,7 +184,6 @@ int main(void)
         pulp_run_task_with_params(VEC_SUM_PULP_TASK, PULP_PARAMS_ADDR);
         eu_pulp_wait(WFE);
 
-        printf("Checking sum results (DELETE ME IF YOU READ THIS)\n");
         int32_t sum = out[0] + out[1];
         if (sum != 36) {
             printf("[CV32] SUM FAIL: got %d expected 36\n", (int)sum);

@@ -55,11 +55,11 @@ target_compile_options(runtime
   PUBLIC
   -march=${ISA}
   -mabi=${ABI}
-  -mtune=cv32e40p
   -D__riscv__
   -fdata-sections -ffunction-sections #ZL-MOD 03072025
   -Wno-incompatible-pointer-types #ZL-MOD 03072025
   -Wno-int-conversion #ZL-MOD 03072025
+  -fno-builtin-printf
 )
 
 if (NOT (${COMPILER_NAME} STREQUAL "LLVM"))
@@ -76,7 +76,6 @@ target_link_options(runtime
   -Tlink.ld
   -march=${ISA}
   -mabi=${ABI}
-  -mtune=cv32e40p
   -nostartfiles
   -nostdlib
   -ffreestanding

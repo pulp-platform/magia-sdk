@@ -56,8 +56,6 @@ int fsync32_init()
  * Increasing the level will synchronize with more neighborhoods following the fsync tree.
  * At maximum level (log_2(N_tiles)) the entire mesh is synchronized.
  * Issues fsync(dir, mask) where `mask` has the `level + 1` lowest bits set.
- * Uncomment the asm volatile line only if you enabled interrupt mode when building the MAGIA
- * architecture.
  *
  * @param[in] level  Tree level over which synchronize (must be < MAX_SYNC_LVL).
  * @param[in] dir    Direction of the tree, 0 = Horizontal 1 = Vertical.
@@ -72,10 +70,7 @@ int fsync32_sync_level(uint32_t level, uint8_t dir)
                MAX_SYNC_LVL - 1);
         return 1;
     }
-    // printf("Calling sync level %d, using %d", level, (uint32_t) (0xFFFFFFFF >> (31 - level)));
-    // fsync((uint8_t) (1 << (level)));
     fsync(dir, (uint32_t)(0xFFFFFFFF >> (31 - level)));
-    // asm volatile("wfi" ::: "memory");
     return 0;
 }
 
@@ -83,9 +78,7 @@ int fsync32_sync_level(uint32_t level, uint8_t dir)
  * @brief Get the group ID of the tile ID in the selected synchronization level on the fsync tree.
  *
  * When calling sync_level(level, dir), all the tiles with the same group ID of that level will
- * synchronize, as long as the tree direction is the same. The X and Y coordinates are shifted
- * right alternately (X first for the horizontal tree, Y first for the vertical one) as the level
- * grows, and combined as `x_group + y_group * groups_per_row`.
+ * synchronize, as long as the tree direction is the same.
  *
  * @param[in] level  Synch level to get the group ID from.
  * @param[in] id     Tile ID we want to know the synch group of.
@@ -110,13 +103,6 @@ int fsync32_getgroup_level(uint32_t level, uint32_t id, uint8_t dir)
 /**
  * @brief Synchronize the tile with the others of the same mesh row.
  *
- * ID is the tile row id multiplied by 2 (even=horizontal fsync).
- * Rows past the middle point can use the same ID as the ones before it.
- * Aggregate is 1 in even levels, 0 in odd levels.
- * Since each architecture rows/columns are a power of 2 (up to 32), I'm shifting 2 bits for each
- * power difference. It just works - Todd howard
- * No-op on a single-row mesh.
- *
  * @return Always 0.
  */
 int fsync32_sync_row()
@@ -133,9 +119,6 @@ int fsync32_sync_row()
 /**
  * @brief Synchronize the tile with the others of the same mesh column.
  *
- * Same scheme as fsync32_sync_row() on the vertical tree: ID is the tile column id (modulo half
- * the columns) times 2 plus 1. No-op on a single-column mesh.
- *
  * @return Always 0.
  */
 int fsync32_sync_col()
@@ -151,8 +134,6 @@ int fsync32_sync_col()
 
 /**
  * @brief Synchronize the tile with the others of the (main) diagonal.
- *
- * Uses barrier id 0 with the odd tree levels set in the aggregate.
  *
  * @return 0 on success or when MESH_2_POWER == 0, 1 if the tile is not on the diagonal
  *         (error printed).

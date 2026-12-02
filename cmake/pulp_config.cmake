@@ -14,7 +14,7 @@ set(PULP_CORE_COUNT 8 CACHE STRING "Number of PULP cores per cluster")
 # ISA/ABI — same toolchain as CV32 Controller
 set(PULP_ARCH rv CACHE STRING "PULP32 ARCH prefix")
 set(PULP_XLEN 32 CACHE STRING "PULP32 XLEN")
-if (${COMPILER_NAME} STREQUAL "riscv64-unknown-elf-gcc")
+if (${COMPILER_NAME} STREQUAL "riscv64-unknown-elf-gcc" OR ${COMPILER_NAME} STREQUAL "LLVM")
 set(PULP_XTEN imc_xcvalu_xcvbi_xcvbitmanip_xcvhwlp_xcvmac_xcvmem_xcvsimd_xcvelw_zfinx_zhinxmin CACHE STRING "PULP32 ISA extensions")
 else ()
 set(PULP_XTEN imcxgap9 CACHE STRING "PULP32 ISA extensions")
@@ -22,6 +22,11 @@ endif ()
 set(PULP_ABI ilp CACHE STRING "PULP32 ABI prefix")
 set(PULP_MARCH "-march=${PULP_ARCH}${PULP_XLEN}${PULP_XTEN}")
 set(PULP_MABI "-mabi=${PULP_ABI}${PULP_XLEN}")
+
+set(MAGIA_IO_SRC
+    "${CMAKE_SOURCE_DIR}/targets/${TARGET_PLATFORM}/src/io.c"
+    "${CMAKE_SOURCE_DIR}/targets/${TARGET_PLATFORM}/src/printf.c"
+)
 
 # Compiler and linker flags [MAGIA/sw/kernel_pulp/Makefile]
 set(PULP_ARCH_FLAGS
@@ -45,6 +50,7 @@ set(PULP_COMPILE_FLAGS
     "-fno-jump-tables"
     "-msmall-data-limit=0"
     "-mno-relax"
+    "-fno-builtin-printf"
     "-DPULP_CORE_COUNT=${PULP_CORE_COUNT}"
     "-DPULP_CLUSTER=${PULP_CLUSTER}"
     "-nostartfiles"

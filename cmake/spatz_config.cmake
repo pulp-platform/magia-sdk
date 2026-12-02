@@ -27,7 +27,11 @@ set(SPATZ_BOOTROM_DUMP "${SPATZ_BOOTROM_OUTPUT_DIR}/spatz_init.dump")
 
 # Paths
 set(CV32_CRT0_SRC "${CMAKE_SOURCE_DIR}/targets/${TARGET_PLATFORM}/src/crt0.S" CACHE PATH "CV32 CRT0 assembly")
-set(MAGIA_IO_SRC "${CMAKE_SOURCE_DIR}/targets/${TARGET_PLATFORM}/src/io.c")
+# Freestanding libc routines + the single SDK printf(), compiled into every standalone image.
+set(MAGIA_IO_SRC
+    "${CMAKE_SOURCE_DIR}/targets/${TARGET_PLATFORM}/src/io.c"
+    "${CMAKE_SOURCE_DIR}/targets/${TARGET_PLATFORM}/src/printf.c"
+)
 set(MAGIA_TARGET_INCLUDE_DIRS
     "${CMAKE_SOURCE_DIR}/targets/${TARGET_PLATFORM}/include"
     "${CMAKE_SOURCE_DIR}/targets/${TARGET_PLATFORM}/include/utils"
@@ -152,6 +156,9 @@ set(SPATZ_COMPILE_FLAGS
     "-fPIC"
     "-fno-builtin"
     "-mcmodel=medany"
+    "-fno-vectorize"
+    "-mno-implicit-float"
+    "-fno-slp-vectorize"
 )
 set(SPATZ_CFLAGS_DEFINES
     "-DSPATZ_RVD=${SPATZ_RVD}"
