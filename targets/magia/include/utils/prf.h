@@ -301,7 +301,7 @@ static int to_dec(char *buf, int32_t value, int fplus, int fspace, int precision
  * @{
  */
 
-#define MAXFP1    0xFFFFFFFF /**< Largest # if first fp format */
+#define MAXFP1    0xFFFFFFFF   /**< Largest # if first fp format */
 #define HIGHBIT64 (1ull << 63) ///< Most significant bit of a 64-bit word (sign / implicit one).
 /** @} */
 

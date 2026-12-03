@@ -210,8 +210,8 @@ idma_set_addr_len_out(volatile uint32_t dst_addr, volatile uint32_t src_addr, vo
  * @param[in] reps_2     Number of repetitions of dimension 2.
  */
 static inline void idma_set_std2_rep2_in(volatile uint32_t dst_std_2,
-                                  volatile uint32_t src_std_2,
-                                  volatile uint32_t reps_2)
+                                         volatile uint32_t src_std_2,
+                                         volatile uint32_t reps_2)
 {
     asm volatile("addi t2, %0, 0" ::"r"(dst_std_2));
     asm volatile("addi t1, %0, 0" ::"r"(src_std_2));
@@ -246,8 +246,8 @@ static inline void idma_set_std2_rep2_in(volatile uint32_t dst_std_2,
  * @param[in] reps_2     Number of repetitions of dimension 2.
  */
 static inline void idma_set_std2_rep2_out(volatile uint32_t dst_std_2,
-                                   volatile uint32_t src_std_2,
-                                   volatile uint32_t reps_2)
+                                          volatile uint32_t src_std_2,
+                                          volatile uint32_t reps_2)
 {
     asm volatile("addi t2, %0, 0" ::"r"(dst_std_2));
     asm volatile("addi t1, %0, 0" ::"r"(src_std_2));
@@ -282,8 +282,8 @@ static inline void idma_set_std2_rep2_out(volatile uint32_t dst_std_2,
  * @param[in] reps_3     Number of repetitions of dimension 3.
  */
 static inline void idma_set_std3_rep3_in(volatile uint32_t dst_std_3,
-                                  volatile uint32_t src_std_3,
-                                  volatile uint32_t reps_3)
+                                         volatile uint32_t src_std_3,
+                                         volatile uint32_t reps_3)
 {
     asm volatile("addi t2, %0, 0" ::"r"(dst_std_3));
     asm volatile("addi t1, %0, 0" ::"r"(src_std_3));
@@ -318,8 +318,8 @@ static inline void idma_set_std3_rep3_in(volatile uint32_t dst_std_3,
  * @param[in] reps_3     Number of repetitions of dimension 3.
  */
 static inline void idma_set_std3_rep3_out(volatile uint32_t dst_std_3,
-                                   volatile uint32_t src_std_3,
-                                   volatile uint32_t reps_3)
+                                          volatile uint32_t src_std_3,
+                                          volatile uint32_t reps_3)
 {
     asm volatile("addi t2, %0, 0" ::"r"(dst_std_3));
     asm volatile("addi t1, %0, 0" ::"r"(src_std_3));
@@ -432,13 +432,13 @@ static inline void idma_start_out()
  * @param[in] enable_nd       ND extension enable field (2 bits).
  */
 static inline void idma_mm_conf(uint32_t dir,
-                         uint32_t decouple_aw,
-                         uint32_t decouple_rw,
-                         uint32_t src_reduce_len,
-                         uint32_t dst_reduce_len,
-                         uint32_t src_max_llen,
-                         uint32_t dst_max_llen,
-                         uint32_t enable_nd)
+                                uint32_t decouple_aw,
+                                uint32_t decouple_rw,
+                                uint32_t src_reduce_len,
+                                uint32_t dst_reduce_len,
+                                uint32_t src_max_llen,
+                                uint32_t dst_max_llen,
+                                uint32_t enable_nd)
 {
     uint32_t conf_val = 0;
 

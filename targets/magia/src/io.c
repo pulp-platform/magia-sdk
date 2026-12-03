@@ -50,7 +50,7 @@ void *memset(void *m, int c, size_t n)
     return m;
 }
 
-/** @brief Locate the first occurrence of a character in a string. 
+/** @brief Locate the first occurrence of a character in a string.
  *
  * @param[in] s String to search.
  * @param[in] c Character to find.

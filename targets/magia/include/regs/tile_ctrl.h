@@ -40,19 +40,19 @@
 #define DEFAULT_EXIT_CODE             (0x0) ///< Default program exit code.
 #define PASS_EXIT_CODE                (0x0) ///< Exit code reporting success.
 #define FAIL_EXIT_CODE                (0x1) ///< Exit code reporting failure.
-#define IRQ_REDMULE_EVT_0             (31) ///< IRQ line (mie/mip bit) of RedMulE event 0.
-#define IRQ_REDMULE_EVT_1             (30) ///< IRQ line of RedMulE event 1.
-#define IRQ_A2O_ERROR                 (29) ///< IRQ line of the iDMA AXI2OBI (L2->L1) error.
-#define IRQ_O2A_ERROR                 (28) ///< IRQ line of the iDMA OBI2AXI (L1->L2) error.
-#define IRQ_A2O_DONE                  (27) ///< IRQ line of the iDMA AXI2OBI (L2->L1) completion.
-#define IRQ_O2A_DONE                  (26) ///< IRQ line of the iDMA OBI2AXI (L1->L2) completion.
-#define IRQ_A2O_START                 (25) ///< IRQ line of the iDMA AXI2OBI (L2->L1) start.
-#define IRQ_O2A_START                 (24) ///< IRQ line of the iDMA OBI2AXI (L1->L2) start.
-#define IRQ_A2O_BUSY                  (23) ///< IRQ line of the iDMA AXI2OBI (L2->L1) busy.
-#define IRQ_O2A_BUSY                  (22) ///< IRQ line of the iDMA OBI2AXI (L1->L2) busy.
-#define IRQ_REDMULE_BUSY              (21) ///< IRQ line of RedMulE busy.
-#define IRQ_FSYNC_DONE                (20) ///< IRQ line of FractalSync completion.
-#define IRQ_FSYNC_ERROR               (19) ///< IRQ line of FractalSync error.
+#define IRQ_REDMULE_EVT_0             (31)  ///< IRQ line (mie/mip bit) of RedMulE event 0.
+#define IRQ_REDMULE_EVT_1             (30)  ///< IRQ line of RedMulE event 1.
+#define IRQ_A2O_ERROR                 (29)  ///< IRQ line of the iDMA AXI2OBI (L2->L1) error.
+#define IRQ_O2A_ERROR                 (28)  ///< IRQ line of the iDMA OBI2AXI (L1->L2) error.
+#define IRQ_A2O_DONE                  (27)  ///< IRQ line of the iDMA AXI2OBI (L2->L1) completion.
+#define IRQ_O2A_DONE                  (26)  ///< IRQ line of the iDMA OBI2AXI (L1->L2) completion.
+#define IRQ_A2O_START                 (25)  ///< IRQ line of the iDMA AXI2OBI (L2->L1) start.
+#define IRQ_O2A_START                 (24)  ///< IRQ line of the iDMA OBI2AXI (L1->L2) start.
+#define IRQ_A2O_BUSY                  (23)  ///< IRQ line of the iDMA AXI2OBI (L2->L1) busy.
+#define IRQ_O2A_BUSY                  (22)  ///< IRQ line of the iDMA OBI2AXI (L1->L2) busy.
+#define IRQ_REDMULE_BUSY              (21)  ///< IRQ line of RedMulE busy.
+#define IRQ_FSYNC_DONE                (20)  ///< IRQ line of FractalSync completion.
+#define IRQ_FSYNC_ERROR               (19)  ///< IRQ line of FractalSync error.
 
 //=============================================================================
 // Event Bit Mapping - Based on cluster_event_map.sv
@@ -103,7 +103,7 @@
 #define EU_IDMA_ALL_MASK              (EU_DMA_EVT_MASK)
 
 // Legacy compatibility (uses A2O done by default)
-#define EU_IDMA_DONE_BIT              EU_IDMA_A2O_DONE_BIT  ///< bit 2 - Default to A2O done.
+#define EU_IDMA_DONE_BIT              EU_IDMA_A2O_DONE_BIT ///< bit 2 - Default to A2O done.
 /** @brief bit 3 - Legacy "error" was O2A done. */
 #define EU_IDMA_ERROR_BIT             EU_IDMA_O2A_DONE_BIT
 #define EU_IDMA_DONE_MASK             EU_IDMA_A2O_DONE_MASK ///< 0x04 - Legacy compatibility.
@@ -144,7 +144,7 @@
 #define EU_DISPATCH_EVT_MASK          (0x00000002) ///< Dispatch event mask: bit 1.
 
 // Spatz events (accelerator events [8] + cluster events [23])
-#define EU_SPATZ_DONE_BIT             (8)  ///< Spatz completion event (acc_events_array[0][0]).
+#define EU_SPATZ_DONE_BIT             (8) ///< Spatz completion event (acc_events_array[0][0]).
 /** @brief Spatz start trigger event (other_events_array[0][23]). */
 #define EU_SPATZ_START_BIT            (23)
 /** @brief Spatz done mask: 0x100. */
@@ -164,14 +164,14 @@
 #define IDMA_NEXT_ID_OFFSET           (0x44)
 /** @brief First done-id register (one per id, 4-byte stride). */
 #define IDMA_DONE_ID_OFFSET           (0x84)
-#define IDMA_MULTICAST_MASK_OFFSET    (0xC4) ///< Multicast mask register.
-#define IDMA_COLLECTIVE_SEL_OFFSET    (0xC8) ///< Collective operation select register.
-#define IDMA_DST_ADDR_LOW_OFFSET      (0xD0) ///< Destination address (low word).
-#define IDMA_SRC_ADDR_LOW_OFFSET      (0xD8) ///< Source address (low word).
-#define IDMA_LENGTH_LOW_OFFSET        (0xE0) ///< Transfer length in bytes (low word).
-#define IDMA_DST_STRIDE_2_LOW_OFFSET  (0xE8) ///< Destination stride, 2nd dimension (low word).
-#define IDMA_SRC_STRIDE_2_LOW_OFFSET  (0xF0) ///< Source stride, 2nd dimension (low word).
-#define IDMA_REPS_2_LOW_OFFSET        (0xF8) ///< Repetitions, 2nd dimension (low word).
+#define IDMA_MULTICAST_MASK_OFFSET    (0xC4)  ///< Multicast mask register.
+#define IDMA_COLLECTIVE_SEL_OFFSET    (0xC8)  ///< Collective operation select register.
+#define IDMA_DST_ADDR_LOW_OFFSET      (0xD0)  ///< Destination address (low word).
+#define IDMA_SRC_ADDR_LOW_OFFSET      (0xD8)  ///< Source address (low word).
+#define IDMA_LENGTH_LOW_OFFSET        (0xE0)  ///< Transfer length in bytes (low word).
+#define IDMA_DST_STRIDE_2_LOW_OFFSET  (0xE8)  ///< Destination stride, 2nd dimension (low word).
+#define IDMA_SRC_STRIDE_2_LOW_OFFSET  (0xF0)  ///< Source stride, 2nd dimension (low word).
+#define IDMA_REPS_2_LOW_OFFSET        (0xF8)  ///< Repetitions, 2nd dimension (low word).
 #define IDMA_DST_STRIDE_3_LOW_OFFSET  (0x100) ///< Destination stride, 3rd dimension (low word).
 #define IDMA_SRC_STRIDE_3_LOW_OFFSET  (0x108) ///< Source stride, 3rd dimension (low word).
 #define IDMA_REPS_3_LOW_OFFSET        (0x110) ///< Repetitions, 3rd dimension (low word).
@@ -305,7 +305,7 @@
 #define IDMA_CONF_DST_REDUCE_LEN_BIT (3) ///< Conf bit: destination reduce-length.
 #define IDMA_CONF_SRC_MAX_LLEN_SHIFT (4) ///< Conf field shift: source max log-length (3 bits).
 #define IDMA_CONF_DST_MAX_LLEN_SHIFT (7) ///< Conf field shift: destination max log-length (3 bits).
-#define IDMA_CONF_ENABLE_ND_SHIFT    (10) ///< Conf field shift: N-D transfer enable (2 bits).
+#define IDMA_CONF_ENABLE_ND_SHIFT    (10)    ///< Conf field shift: N-D transfer enable (2 bits).
 #define IDMA_STATUS_BUSY_MASK        (0x3FF) ///< Status busy bits 9:0.
 
 // Enum IDMA Transfer protocols
@@ -337,9 +337,9 @@ typedef enum {
 #define REDMULE_MCFG2_PTR        0x28 ///< Matrix configuration register 2.
 
 /* MCFG1 operation field (gemm_ops, bits [22:20]) */
-#define REDMULE_MCFG1_OP_SHIFT   20 ///< Bit shift of the operation field in MCFG1.
-#define REDMULE_OP_MATMUL        0x0 ///< Z = X * W.
-#define REDMULE_OP_GEMM          0x1 ///< Z = X * W + Z.
+#define REDMULE_MCFG1_OP_SHIFT   20   ///< Bit shift of the operation field in MCFG1.
+#define REDMULE_OP_MATMUL        0x0  ///< Z = X * W.
+#define REDMULE_OP_GEMM          0x1  ///< Z = X * W + Z.
 #define REDMULE_ARITH_PTR        0x54 ///< Arithmetic configuration register.
 
 #define REDMULE_STATUS_BUSY_MASK (0xFFFFFFFF) ///< Status bits meaning busy (any non-zero value).
@@ -362,15 +362,15 @@ typedef enum {
 
 #define MASK_OFFSET              20 ///< Bit position of the coordinate fields in collective masks.
 
-#define MULTICAST                1 ///< Collective op: multicast.
-#define LSBAND                   2 ///< Collective op: AND reduction (used for barriers).
-#define FP_ADD                   3 ///< Collective op: floating-point add.
-#define FP_MUL                   4 ///< Collective op: floating-point multiply.
-#define FP_MIN                   5 ///< Collective op: floating-point min.
-#define FP_MAX                   6 ///< Collective op: floating-point max.
-#define INT_ADD                  7 ///< Collective op: integer add.
-#define INT_MUL                  8 ///< Collective op: integer multiply.
-#define INT_MINS                 9 ///< Collective op: signed integer min.
+#define MULTICAST                1  ///< Collective op: multicast.
+#define LSBAND                   2  ///< Collective op: AND reduction (used for barriers).
+#define FP_ADD                   3  ///< Collective op: floating-point add.
+#define FP_MUL                   4  ///< Collective op: floating-point multiply.
+#define FP_MIN                   5  ///< Collective op: floating-point min.
+#define FP_MAX                   6  ///< Collective op: floating-point max.
+#define INT_ADD                  7  ///< Collective op: integer add.
+#define INT_MUL                  8  ///< Collective op: integer multiply.
+#define INT_MINS                 9  ///< Collective op: signed integer min.
 #define INT_MINU                 10 ///< Collective op: unsigned integer min.
 #define INT_MAXS                 11 ///< Collective op: signed integer max.
 #define INT_MAXU                 12 ///< Collective op: unsigned integer max.
@@ -401,7 +401,7 @@ typedef enum {
 #define CLUSTER_EU_DISPATCH_TEAM_CFG  (CLUSTER_EU_DIRECT_BASE + CLUSTER_EU_DISPATCH_OFFSET + 0x04)
 
 #define CLUSTER_EU_BARRIER_OFFSET     (0x200) ///< Hardware barrier block offset in the cluster EU.
-#define CLUSTER_EU_BARRIER_SIZE       (0x20) ///< Address stride between barriers.
+#define CLUSTER_EU_BARRIER_SIZE       (0x20)  ///< Address stride between barriers.
 /** @brief Address of barrier 0. */
 #define CLUSTER_EU_BARRIER0_ADDR      (CLUSTER_EU_DIRECT_BASE + CLUSTER_EU_BARRIER_OFFSET)
 /** @brief Barrier trigger-mask register (offset in a barrier). */

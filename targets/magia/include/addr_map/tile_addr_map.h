@@ -130,7 +130,7 @@
 /** @name Reserved-region sub-areas
  *  @{ */
 #define STR_OFFSET                        (0x00000000) ///< STR area offset in reserved region.
-#define STR_BASE                          (RESERVED_START + STR_OFFSET)  ///< STR area base.
+#define STR_BASE                          (RESERVED_START + STR_OFFSET) ///< STR area base.
 #define SYNC_OFFSET                       (0x0000F000) ///< SYNC area offset in reserved region.
 #define SYNC_BASE                         (RESERVED_START + SYNC_OFFSET) ///< SYNC area base.
 #define SYNC_EN                           (SYNC_BASE + 0x4)              ///< SYNC_BASE + 0x4.
