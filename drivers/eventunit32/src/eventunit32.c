@@ -14,14 +14,15 @@
  *
  * Defines the out-of-line `eu32_*` functions and, at the end of the file, binds the HAL names of
  * eventunit.h to them: most are GCC aliases (`__attribute__((alias("eu32_...")))`, marked `used`
- * with default visibility); eu_redmule_wait(), eu_idma_wait_a2o(), eu_idma_wait_o2a() and eu_idma_wait() 
- * are wrappers of the `static inline` versions in eventunit32.h. The HAL has no weak defaults for
- * these symbols; `eu_lib` is linked into `hal` on the `magia` target.
+ * with default visibility); eu_redmule_wait(), eu_idma_wait_a2o(), eu_idma_wait_o2a() and
+ * eu_idma_wait() are wrappers of the `static inline` versions in eventunit32.h. The HAL has no weak
+ * defaults for these symbols; `eu_lib` is linked into `hal` on the `magia` target.
  *
  * Waits use eu_wait_events() with a 1M-cycle timeout (POLLING mode only); queries read the raw
  * event buffer with eu_get_events() / eu_check_events_buffer(). The FSync functions short-circuit
- * when `MESH_2_POWER == 0` as it is a standalone tile without a fractal tree. 
- * `PROFILE_CMI`, `PROFILE_CMO` and `PROFILE_SNC` add end-of-phase timestamps after the waits noted below.
+ * when `MESH_2_POWER == 0` as it is a standalone tile without a fractal tree.
+ * `PROFILE_CMI`, `PROFILE_CMO` and `PROFILE_SNC` add end-of-phase timestamps after the waits noted
+ * below.
  */
 
 #include <stdint.h>

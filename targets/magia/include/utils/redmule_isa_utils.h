@@ -154,9 +154,9 @@ redmule_marith(volatile uint32_t y_base, volatile uint32_t w_base, volatile uint
  * @return Always 0.
  */
 static inline int redmule_mm_mcnfig_op(volatile uint16_t k_size,
-                                volatile uint16_t m_size,
-                                volatile uint16_t n_size,
-                                uint32_t op)
+                                       volatile uint16_t m_size,
+                                       volatile uint16_t n_size,
+                                       uint32_t op)
 {
     volatile uint32_t mcfg_reg0 = (k_size << 16) | (m_size << 0);
     volatile uint32_t mcfg_reg1 =

@@ -201,7 +201,7 @@ int idma32_memcpy_2d_strided(uint8_t dir,
  * @brief Start 1-dimensional collective transaction (driver implementation of
  *        idma_collective_1d()).
  *
- * Uses the L1->L2 channel through the memory-mapped registers, writing `mask` 
+ * Uses the L1->L2 channel through the memory-mapped registers, writing `mask`
  * to MULTICAST_MASK and `coll_op` to COLLECTIVE_SEL before launching.
  * These registers are left set after the call.
  *
