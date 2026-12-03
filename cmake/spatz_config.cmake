@@ -5,7 +5,7 @@
 # ==============================================================================
 set(SPATZ_LLVM_PATH "$ENV{LLVM_INSTALL_DIR}" CACHE PATH "Path to Spatz LLVM installation")
 if(NOT SPATZ_LLVM_PATH)
-    set(SPATZ_LLVM_PATH "${CMAKE_SOURCE_DIR}/llvm/install" CACHE PATH "Path to Spatz LLVM installation" FORCE)
+    set(SPATZ_LLVM_PATH "${CMAKE_SOURCE_DIR}/cv32-toolchain" CACHE PATH "Path to Spatz LLVM installation" FORCE)
 endif()
 set(SPATZ_CLANG "${SPATZ_LLVM_PATH}/bin/clang" CACHE PATH "Path to Spatz clang")
 set(SPATZ_OBJCOPY "${SPATZ_LLVM_PATH}/bin/llvm-objcopy" CACHE PATH "Path to Spatz llvm-objcopy")
@@ -27,7 +27,11 @@ set(SPATZ_BOOTROM_DUMP "${SPATZ_BOOTROM_OUTPUT_DIR}/spatz_init.dump")
 
 # Paths
 set(CV32_CRT0_SRC "${CMAKE_SOURCE_DIR}/targets/${TARGET_PLATFORM}/src/crt0.S" CACHE PATH "CV32 CRT0 assembly")
-set(MAGIA_IO_SRC "${CMAKE_SOURCE_DIR}/targets/${TARGET_PLATFORM}/src/io.c")
+# Freestanding libc routines + the single SDK printf(), compiled into every standalone image.
+set(MAGIA_IO_SRC
+    "${CMAKE_SOURCE_DIR}/targets/${TARGET_PLATFORM}/src/io.c"
+    "${CMAKE_SOURCE_DIR}/targets/${TARGET_PLATFORM}/src/printf.c"
+)
 set(MAGIA_TARGET_INCLUDE_DIRS
     "${CMAKE_SOURCE_DIR}/targets/${TARGET_PLATFORM}/include"
     "${CMAKE_SOURCE_DIR}/targets/${TARGET_PLATFORM}/include/utils"
@@ -43,7 +47,7 @@ set(MAGIA_CV32_EXTRA_INCLUDE_DIRS
 # ISA setup [MAGIA/Makefile]
 set(CV32_ARCH rv CACHE STRING "CV32 ARCH prefix")
 set(CV32_XLEN 32 CACHE STRING "CV32 XLEN")
-if (${COMPILER_NAME} STREQUAL "riscv64-unknown-elf-gcc")
+if (${COMPILER_NAME} STREQUAL "riscv64-unknown-elf-gcc" OR ${COMPILER_NAME} STREQUAL "LLVM")
 set(CV32_XTEN imc_xcvalu_xcvbi_xcvbitmanip_xcvhwlp_xcvmac_xcvmem_xcvsimd_xcvelw_zfinx_zhinxmin CACHE STRING "PULP32 ISA extensions")
 else ()
 set(CV32_XTEN imcxgap9 CACHE STRING "PULP32 ISA extensions")
@@ -152,6 +156,9 @@ set(SPATZ_COMPILE_FLAGS
     "-fPIC"
     "-fno-builtin"
     "-mcmodel=medany"
+    "-fno-vectorize"
+    "-mno-implicit-float"
+    "-fno-slp-vectorize"
 )
 set(SPATZ_CFLAGS_DEFINES
     "-DSPATZ_RVD=${SPATZ_RVD}"

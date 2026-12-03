@@ -20,6 +20,26 @@
  *
  * PRF
  */
+
+/**
+ * @file
+ * @brief Minimal printf formatting engine (prf()) and its number-conversion helpers.
+ *
+ * Derived from the Wind River / Zephyr minimal libc formatter. prf() parses a printf-style
+ * format string and emits every output character through a caller-supplied per-character
+ * callback (printf() in src/printf.c passes pputc()). All helpers (character classification,
+ * decimal parsing, 64-bit fixed-point arithmetic and the number conversions) are `static` and
+ * the file is meant to be included only by that single printf front end.
+ *
+ * Supported conversions: `%c %d %i %u %o %x %X %p %s %n %%` and the floating-point
+ * conversions `%e %E %f %F %g %G` (formatted from the IEEE-754 double bit pattern without
+ * using FPU arithmetic). Flags `- + space # 0`, field width and precision (including `*`)
+ * are honoured. Length modifiers `h l L z` are accepted but ignored: integer arguments are
+ * always fetched as 32-bit values.
+ *
+ * Every formatted field is built in a stack buffer of `MAXFLD + 1` bytes; widths are clamped
+ * to MAXFLD and precisions larger than MAXFLD are treated as "not specified".
+ */
 #ifndef PRF_H
 #define PRF_H
 
@@ -28,11 +48,156 @@
 #include "io.h"
 
 #ifndef MAXFLD
-#define MAXFLD 200
+#define MAXFLD 200 ///< Maximum formatted field length (conversion buffer is MAXFLD + 1 bytes).
 #endif
 
-/* Convention note: "end" as passed in is the standard "byte after
+/**
+ * @brief Check whether a character is a decimal digit ('0'..'9').
+ *
+ * @param[in] a Character to test.
+ * @return Non-zero if @p a is a digit, 0 otherwise.
+ */
+static inline int isdigit(int a)
+{
+    return (((unsigned)(a) - '0') < 10);
+}
+
+/**
+ * @brief Parse a decimal number from a format string and advance the cursor (non-standard).
+ *
+ * Unlike the standard atoi(), parsing starts at the character *before* @p *sptr (the caller
+ * has already consumed the first digit). On return @p *sptr points to the first non-digit
+ * character. No sign or overflow handling is done.
+ *
+ * @param[in,out] sptr Pointer to the string cursor; advanced past the parsed digits.
+ * @return Parsed value.
+ */
+static int atoi(const char **sptr)
+{
+    register const char *p;
+    register int i;
+
+    i = 0;
+    p = *sptr;
+    p--;
+    while (isdigit(((int)*p)))
+        i = 10 * i + *p++ - '0';
+    *sptr = p;
+    return i;
+}
+
+/**
+ * @brief Check whether a character is an upper-case ASCII letter ('A'..'Z').
+ *
+ * @param[in] a Character to test.
+ * @return Non-zero if @p a is upper case, 0 otherwise.
+ */
+static inline int isupper(int a)
+{
+    return ((unsigned)(a) - 'A') < 26;
+}
+
+/**
+ * @brief Shift a 64-bit value right by one bit, rounding (adds back the shifted-out LSB).
+ *
+ * @param[in,out] v Value to shift.
+ */
+static void rlrshift(uint64_t *v)
+{
+    *v = (*v & 1) + (*v >> 1);
+}
+
+/**
+ * @brief Divide a 64-bit value by five in place, with rounding.
+ *
+ * Tiny integer divide-by-five routine.  The full 64 bit division
+ * implementations in libgcc are very large on some architectures, and
+ * currently nothing in Zephyr pulls it into the link.  So it makes
+ * sense to define this much smaller special case here to avoid
+ * including it just for printf.
+ *
+ * It works by iteratively dividing the most significant 32 bits of
+ * the 64 bit value by 5.  This will leave a remainder of 0-4
+ * (i.e. three significant bits), ensuring that the top 29 bits of the
+ * remainder are zero for the next iteration.  Thus in the second
+ * iteration only 35 significant bits remain, and in the third only
+ * six.  This was tested exhaustively through the first ~10B values in
+ * the input space, and for ~2e12 (4 hours runtime) random inputs
+ * taken from the full 64 bit space.
+ *
+ * @param[in,out] v Value to divide; replaced by round(*v / 5).
+ */
+static void ldiv5(uint64_t *v)
+{
+    uint32_t i, hi;
+    uint64_t rem = *v, quot = 0, q;
+    static const char shifts[] = {32, 3, 0};
+
+    /* Usage in this file wants rounded behavior, not truncation.  So add
+     * two to get the threshold right.
+     */
+    rem += 2;
+
+    for (i = 0; i < 3; i++) {
+        hi = rem >> shifts[i];
+        q  = (uint64_t)(hi / 5) << shifts[i];
+        rem -= q * 5;
+        quot += q;
+    }
+
+    *v = quot;
+}
+
+/**
+ * @brief Extract the next decimal digit from a 4.60 fixed-point fraction.
+ *
+ * Multiplies the fraction by 10, returns the integer part (top 4 bits) as an ASCII digit and
+ * keeps the remaining fraction. Once @p digit_count reaches 0, only '0' is returned.
+ *
+ * @param[in,out] fr          Fixed-point fraction (top 4 bits integer part).
+ * @param[in,out] digit_count Remaining significant digits; decremented per extracted digit.
+ * @return ASCII digit character.
+ */
+static char get_digit(uint64_t *fr, int *digit_count)
+{
+    int rval;
+
+    if (*digit_count > 0) {
+        *digit_count -= 1;
+        *fr  = *fr * 10;
+        rval = ((*fr >> 60) & 0xF) + '0';
+        *fr &= 0x0FFFFFFFFFFFFFFFull;
+    } else
+        rval = '0';
+    return (char)(rval);
+}
+
+/**
+ * @brief Convert a NUL-terminated string to upper case in place (ASCII 'a'..'z' only).
+ *
+ * @param[in,out] buf String to convert.
+ */
+static void uc(char *buf)
+{
+    for (/**/; *buf; buf++) {
+        if (*buf >= 'a' && *buf <= 'z') {
+            *buf += 'A' - 'a';
+        }
+    }
+}
+
+/**
+ * @brief Zero-pad a digit string to a minimum length, NUL-terminate it and reverse it in place.
+ *
+ * Convention note: "end" as passed in is the standard "byte after
  * last character" style, but...
+ * (the '0' padding and the terminating NUL are written starting at @p end, so the buffer must
+ * have room for them).
+ *
+ * @param[in,out] start  First character of the (reversed) digit string.
+ * @param[in]     end    One past the last character written so far.
+ * @param[in]     minlen Minimum number of characters; shorter strings are padded with '0'.
+ * @return Length of the resulting string (excluding the NUL terminator).
  */
 static int reverse_and_pad(char *start, char *end, int minlen)
 {
@@ -52,9 +217,19 @@ static int reverse_and_pad(char *start, char *end, int minlen)
     return len;
 }
 
-/* Writes the specified number into the buffer in the given base,
+/**
+ * @brief Convert an unsigned value to a string in an arbitrary base.
+ *
+ * Writes the specified number into the buffer in the given base,
  * using the digit characters 0-9a-z (i.e. base>36 will start writing
  * odd bytes), padding with leading zeros up to the minimum length.
+ * The result is NUL-terminated.
+ *
+ * @param[out] buf    Destination buffer.
+ * @param[in]  n      Value to convert.
+ * @param[in]  base   Numeric base (2..36 for meaningful digits).
+ * @param[in]  minlen Minimum number of digits (zero-padded).
+ * @return Number of characters written (excluding the NUL terminator).
  */
 static int to_x(char *buf, uint32_t n, int base, int minlen)
 {
@@ -69,11 +244,33 @@ static int to_x(char *buf, uint32_t n, int base, int minlen)
     return reverse_and_pad(buf0, buf, minlen);
 }
 
+/**
+ * @brief Convert an unsigned value to decimal (`%u`).
+ *
+ * @param[out] buf       Destination buffer (NUL-terminated on return).
+ * @param[in]  value     Value to convert.
+ * @param[in]  precision Minimum number of digits (zero-padded).
+ * @return Number of characters written.
+ */
 static int to_udec(char *buf, uint32_t value, int precision)
 {
     return to_x(buf, value, 10, precision);
 }
 
+/**
+ * @brief Convert a signed value to decimal (`%d` / `%i`), with optional sign prefix.
+ *
+ * A '-' is emitted for negative values; otherwise '+' if @p fplus is set, else ' ' if
+ * @p fspace is set. INT32_MIN is handled by not negating it and relying on the unsigned cast.
+ * Returns -1 if MAXFLD is configured smaller than 10.
+ *
+ * @param[out] buf       Destination buffer (NUL-terminated on return).
+ * @param[in]  value     Value to convert.
+ * @param[in]  fplus     Non-zero for the '+' flag.
+ * @param[in]  fspace    Non-zero for the ' ' flag.
+ * @param[in]  precision Minimum number of digits (zero-padded), excluding the sign.
+ * @return Number of characters written, including the sign character.
+ */
 static int to_dec(char *buf, int32_t value, int fplus, int fspace, int precision)
 {
     char *start = buf;
@@ -94,16 +291,38 @@ static int to_dec(char *buf, int32_t value, int fplus, int fspace, int precision
     return (buf + to_udec(buf, (uint32_t)value, precision)) - start;
 }
 
-/*
+/**
+ * @name Floating-point conversion constants
+ *
  *  The following two constants define the simulated binary floating
  *  point limit for the first stage of the conversion (fraction times
  *  power of two becomes fraction times power of 10), and the second
  *  stage (pulling the resulting decimal digits outs).
+ * @{
  */
 
-#define MAXFP1    0xFFFFFFFF /* Largest # if first fp format */
-#define HIGHBIT64 (1ull << 63)
+#define MAXFP1    0xFFFFFFFF   /**< Largest # if first fp format */
+#define HIGHBIT64 (1ull << 63) ///< Most significant bit of a 64-bit word (sign / implicit one).
+/** @} */
 
+/**
+ * @brief Format an IEEE-754 double (given as its raw bit pattern) as `%e`, `%f` or `%g`.
+ *
+ * Works entirely in 64-bit integer arithmetic (using ldiv5(), rlrshift() and get_digit()),
+ * so no floating-point hardware or soft-float routines are needed. Infinity and NaN are
+ * printed as "inf"/"nan" (upper case for upper-case conversions). For `%g`/`%G` the `e` or
+ * `f` style is chosen from the decimal exponent, and trailing zeros are removed unless the
+ * '#' flag is given. At most 16 significant digits are produced; further digits are '0'.
+ *
+ * @param[out] buf         Destination buffer (NUL-terminated on return).
+ * @param[in]  double_temp Raw 64-bit IEEE-754 representation of the value.
+ * @param[in]  c           Conversion character: 'e', 'E', 'f', 'F', 'g' or 'G'.
+ * @param[in]  falt        Non-zero for the '#' flag (always print the decimal point).
+ * @param[in]  fplus       Non-zero for the '+' flag.
+ * @param[in]  fspace      Non-zero for the ' ' flag.
+ * @param[in]  precision   Digits after the point (negative selects the default of 6).
+ * @return Number of characters written.
+ */
 static int
 to_float(char *buf, uint64_t double_temp, int c, int falt, int fplus, int fspace, int precision)
 {
@@ -287,6 +506,17 @@ to_float(char *buf, uint64_t double_temp, int c, int falt, int fplus, int fspace
     return buf - start;
 }
 
+/**
+ * @brief Convert an unsigned value to octal (`%o`).
+ *
+ * With @p alt_form a leading '0' is emitted (a zero value then prints as just "0").
+ *
+ * @param[out] buf       Destination buffer (NUL-terminated on return).
+ * @param[in]  value     Value to convert.
+ * @param[in]  alt_form  Non-zero for the '#' flag.
+ * @param[in]  precision Minimum number of digits (zero-padded).
+ * @return Number of characters written.
+ */
 static int to_octal(char *buf, uint32_t value, int alt_form, int precision)
 {
     char *buf0 = buf;
@@ -302,6 +532,17 @@ static int to_octal(char *buf, uint32_t value, int alt_form, int precision)
     return (buf - buf0) + to_x(buf, value, 8, precision);
 }
 
+/**
+ * @brief Convert an unsigned value to hexadecimal (`%x`, `%X`, `%p`).
+ *
+ * @param[out] buf       Destination buffer (NUL-terminated on return).
+ * @param[in]  value     Value to convert.
+ * @param[in]  alt_form  Non-zero to prepend "0x".
+ * @param[in]  precision Minimum number of hex digits (zero-padded).
+ * @param[in]  prefix    Conversion character; 'X' upper-cases the whole output (including
+ *                       the "0x" prefix, which becomes "0X").
+ * @return Number of characters written.
+ */
 static int to_hex(char *buf, uint32_t value, int alt_form, int precision, int prefix)
 {
     int len;
@@ -320,6 +561,18 @@ static int to_hex(char *buf, uint32_t value, int alt_form, int precision, int pr
     return len + (buf - buf0);
 }
 
+/**
+ * @brief Format a printf-style string, emitting each output character through a callback.
+ *
+ * See the file description for the supported conversions and flags. `%p` always prints
+ * "0x" followed by at least 8 hex digits. `%s` reads at most MAXFLD characters of the
+ * argument; an empty string produces no output (width is not applied).
+ *
+ * @param[in] func   Per-character output function (e.g. pputc()).
+ * @param[in] format Format string.
+ * @param[in] vargs  Arguments consumed by the conversions in @p format.
+ * @return Number of characters emitted, or -1 if a formatted field exceeded MAXFLD.
+ */
 static int prf(void (*func)(char), const char *format, va_list vargs)
 {
     /*

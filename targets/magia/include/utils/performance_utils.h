@@ -20,13 +20,34 @@
  * MAGIA Utils
  */
 
+/**
+ * @file
+ * @brief Cycle-counter and testbench "sentinel" profiling helpers.
+ *
+ * Two families of helpers:
+ * - perf_init() / perf_get_cycles(): read the core cycle counter through CSRs. At the time of
+ *   writing these only work on GVSoC; use the testbench utilities when profiling on RTL.
+ * - sentinel_*() / stnl_*(): emit special no-op instructions (`addi x0, x0, <imm>`) that the
+ *   RTL testbench recognises to start, stop and report cycle measurements. They have no
+ *   architectural effect and do nothing on GVSoC.
+ *
+ * The functions themselves are always compiled; callers elsewhere in the SDK (e.g. the iDMA,
+ * RedMulE and FSync ISA utils) wrap the stnl_*() calls in `PROFILE_CMI`, `PROFILE_CMO`,
+ * `PROFILE_CMP` and `PROFILE_SNC` build switches.
+ */
+
 #ifndef PERFORMANCE_UTILS_H
 #define PERFORMANCE_UTILS_H
 
 /**
  * @brief Returns the cycles of the performance counter
+ *
+ * Reads CSR 0xB00 (mcycle, lower 32 bits).
+ *
  * !! WARNING !! AT THE MOMENT OF WRITING (06/05/2026) THIS PROFILING UTILITY ONLY WORKS ON GVSOC.
  * PLEASE USE THE TESTBENCH UTILITIES WHEN PROFILING ON RTL.
+ *
+ * @return Current cycle count.
  */
 static inline unsigned int perf_get_cycles()
 {
@@ -35,6 +56,12 @@ static inline unsigned int perf_get_cycles()
     return value;
 }
 
+/**
+ * @brief Enable the hardware performance counters.
+ *
+ * Writes 0 to CSR 0x320 (mcountinhibit), so that no counter is inhibited. Like
+ * perf_get_cycles(), this is meant for GVSoC profiling.
+ */
 static inline void perf_init()
 {
     asm volatile("csrw 0x320, zero" ::: "memory");
@@ -65,105 +92,113 @@ static inline void sentinel_end()
 }
 
 /**
- * @brief There are specific FILO buffers that can be used to more easily distinguish the profiled
+ * @name Categorised sentinel accumulators
+ *
+ * There are specific FILO buffers that can be used to more easily distinguish the profiled
  * code. Their behaviour is the exact same as the normal sentinels, the only difference is the
  * message printed.
+ *
+ * Naming: `stnl_<category>_<s|f|r>()` where category is `cmi` (input communication), `cmo`
+ * (output communication), `cmp` (computation), `snc` (synchronization) or `ts` (timeslot), and
+ * the suffix selects start (`s`), finish/record (`f`) or report (`r`).
+ * @{
  */
-// Start input communication sentinel accumulator
+/// @brief Start input communication sentinel accumulator.
 static inline void stnl_cmi_s()
 {
     asm volatile("addi x0, x0, 0x50B" ::);
 }
 
-// Start output communication sentinel accumulator
+/// @brief Start output communication sentinel accumulator.
 static inline void stnl_cmo_s()
 {
     asm volatile("addi x0, x0, 0x51B" ::);
 }
 
-// Start computation sentinel accumulator
+/// @brief Start computation sentinel accumulator.
 static inline void stnl_cmp_s()
 {
     asm volatile("addi x0, x0, 0x52B" ::);
 }
 
-// Start synchronization sentinel accumulator
+/// @brief Start synchronization sentinel accumulator.
 static inline void stnl_snc_s()
 {
     asm volatile("addi x0, x0, 0x53B" ::);
 }
 
-// Start timeslot sentinel accumulator
+/// @brief Start timeslot sentinel accumulator.
 static inline void stnl_ts_s()
 {
     asm volatile("addi x0, x0, 0x5FB" ::);
 }
 
-// Finish (record) input communication sentinel accumulator
+/// @brief Finish (record) input communication sentinel accumulator.
 static inline void stnl_cmi_f()
 {
     asm volatile("addi x0, x0, 0x50C" ::);
 }
 
-// Finish (record) output communication sentinel accumulator
+/// @brief Finish (record) output communication sentinel accumulator.
 static inline void stnl_cmo_f()
 {
     asm volatile("addi x0, x0, 0x51C" ::);
 }
 
-// Finish (record) computation sentinel accumulator
+/// @brief Finish (record) computation sentinel accumulator.
 static inline void stnl_cmp_f()
 {
     asm volatile("addi x0, x0, 0x52C" ::);
 }
 
-// Finish (record) synchronization sentinel accumulator
+/// @brief Finish (record) synchronization sentinel accumulator.
 static inline void stnl_snc_f()
 {
     asm volatile("addi x0, x0, 0x53C" ::);
 }
 
-// Finish (record) timeslot sentinel accumulator
+/// @brief Finish (record) timeslot sentinel accumulator.
 static inline void stnl_ts_f()
 {
     asm volatile("addi x0, x0, 0x5FC" ::);
 }
 
-// Report input communication sentinel accumulator
+/// @brief Report input communication sentinel accumulator.
 static inline void stnl_cmi_r()
 {
     asm volatile("addi x0, x0, 0x50D" ::);
 }
 
-// Report output communication sentinel accumulator
+/// @brief Report output communication sentinel accumulator.
 static inline void stnl_cmo_r()
 {
     asm volatile("addi x0, x0, 0x51D" ::);
 }
 
-// Report computation sentinel accumulator
+/// @brief Report computation sentinel accumulator.
 static inline void stnl_cmp_r()
 {
     asm volatile("addi x0, x0, 0x52D" ::);
 }
 
-// Report synchronization sentinel accumulator
+/// @brief Report synchronization sentinel accumulator.
 static inline void stnl_snc_r()
 {
     asm volatile("addi x0, x0, 0x53D" ::);
 }
 
-// Report timeslot sentinel accumulator
+/// @brief Report timeslot sentinel accumulator.
 static inline void stnl_ts_r()
 {
     asm volatile("addi x0, x0, 0x5FD" ::);
 }
 
-// Report global input communication, output communication and computation overheads
+/// @brief Report global input communication, output communication and computation overheads.
 static inline void stnl_r()
 {
     asm volatile("addi x0, x0, 0x5EE" ::);
 }
+/** @} */
 
 // LEGACY PROFILING UTILITIES //
 // /**

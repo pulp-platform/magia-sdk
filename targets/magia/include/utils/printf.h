@@ -20,24 +20,32 @@
  *
  * PRINTF
  */
+
+/**
+ * @file
+ * @brief printf() front end that prints through the simulator print port.
+ *
+ * Wraps the prf() formatting engine (prf.h) with pputc() (io.h) as output callback. The
+ * single definition lives in targets/magia/src/printf.c (linked through the runtime library,
+ * or MAGIA_IO_SRC for Spatz / PULP task images), so the formatter is not duplicated in every
+ * translation unit that includes this header.
+ */
 #ifndef PRINTF_H
 #define PRINTF_H
 
 #include <stdarg.h>
-#include "prf.h"
 #include "io.h"
 
-static int printf(const char *format, ...)
-{
-    va_list vargs;
-    int r;
-
-    va_start(vargs, format);
-    r = prf(pputc, format, vargs);
-    va_end(vargs);
-
-    return r;
-}
+/**
+ * @brief Print a formatted string to the print port.
+ *
+ * See prf() for the supported format syntax.
+ *
+ * @param[in] format printf-style format string.
+ * @param[in] ...    Arguments for the conversions in @p format.
+ * @return Number of characters printed, or -1 on a formatting error.
+ */
+int printf(const char *format, ...);
 
 // #define printf tfp_printf
 

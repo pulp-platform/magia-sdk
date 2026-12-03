@@ -20,27 +20,50 @@
  * MAGIA Collectives - Generic utilities for FlooNoC collective functionalities
  */
 
+/**
+ * @file
+ * @brief MAGIA Collectives - Generic utilities for FlooNoC collective functionalities.
+ *
+ * Narrow (single 32-bit word) multicast and AND-synchronization over a row, a column or the
+ * whole mesh. Each operation programs the collective mask (ROW_MASK / COLUMN_MASK / MESH_MASK)
+ * and opcode (MULTICAST / LSBAND) registers, then stores the word to
+ * COLLECTIVE_ADDR_OFFSET + addr_offset. The register and mask macros come from
+ * addr_map/tile_addr_map.h and regs/tile_ctrl.h, which this header does not include itself
+ * (include tile.h).
+ */
+
 #ifndef COLLECTIVE_UTILS_H
 #define COLLECTIVE_UTILS_H
 
 #include <stdint.h>
 #include "magia_tile_utils.h"
 
+/**
+ * @brief Program the collective mask register (COLLECTIVE_MASK_OFFSET).
+ *
+ * @param[in] collective_mask Mask selecting the communication group, e.g. ROW_MASK,
+ *                            COLUMN_MASK or MESH_MASK.
+ */
 static inline void floo_set_collective_mask(uint32_t collective_mask)
 {
     mmio32(COLLECTIVE_MASK_OFFSET) = collective_mask;
 }
 
+/**
+ * @brief Program the collective opcode register (COLLECTIVE_OP_OFFSET).
+ *
+ * @param[in] collective_op Collective opcode, e.g. MULTICAST or LSBAND.
+ */
 static inline void floo_set_collective_op(uint32_t collective_op)
 {
     mmio32(COLLECTIVE_OP_OFFSET) = collective_op;
 }
 
 /**
- * Broadcast word on a single row
+ * @brief Broadcast word on a single row (ROW_MASK, MULTICAST).
  *
- * @param collective_word 32-bit word broadcasted to all the tiles in the comm_group
- * @param addr_offset Destination address offset
+ * @param[in] collective_word 32-bit word broadcasted to all the tiles in the comm_group
+ * @param[in] addr_offset     Destination address offset (added to COLLECTIVE_ADDR_OFFSET)
  */
 static inline void floo_narrow_mcast_row(uint32_t collective_word, uint32_t addr_offset)
 {
@@ -50,10 +73,10 @@ static inline void floo_narrow_mcast_row(uint32_t collective_word, uint32_t addr
 }
 
 /**
- * Broadcast word on a single column
+ * @brief Broadcast word on a single column (COLUMN_MASK, MULTICAST).
  *
- * @param collective_word 32-bit word broadcasted to all the tiles in the comm_group
- * @param addr_offset Destination address offset
+ * @param[in] collective_word 32-bit word broadcasted to all the tiles in the comm_group
+ * @param[in] addr_offset     Destination address offset (added to COLLECTIVE_ADDR_OFFSET)
  */
 static inline void floo_narrow_mcast_column(uint32_t collective_word, uint32_t addr_offset)
 {
@@ -63,10 +86,10 @@ static inline void floo_narrow_mcast_column(uint32_t collective_word, uint32_t a
 }
 
 /**
- * Broadcast word on the entire mesh
+ * @brief Broadcast word on the entire mesh (MESH_MASK, MULTICAST).
  *
- * @param collective_word 32-bit word broadcasted to all the tiles in the comm_group
- * @param addr_offset Destination address offset
+ * @param[in] collective_word 32-bit word broadcasted to all the tiles in the comm_group
+ * @param[in] addr_offset     Destination address offset (added to COLLECTIVE_ADDR_OFFSET)
  */
 static inline void floo_narrow_mcast_mesh(uint32_t collective_word, uint32_t addr_offset)
 {
@@ -76,10 +99,12 @@ static inline void floo_narrow_mcast_mesh(uint32_t collective_word, uint32_t add
 }
 
 /**
- * Syncronization on single row
+ * @brief Synchronization on single row (ROW_MASK, LSBAND).
  *
- * @param collective_word Tile-local word participating in the collective AND operation
- * @param addr_offset Destination address offset
+ * Followed by a compiler memory barrier.
+ *
+ * @param[in] collective_word Tile-local word participating in the collective AND operation
+ * @param[in] addr_offset     Destination address offset (added to COLLECTIVE_ADDR_OFFSET)
  */
 static inline void floo_narrow_sync_row(uint32_t collective_word, uint32_t addr_offset)
 {
@@ -91,10 +116,12 @@ static inline void floo_narrow_sync_row(uint32_t collective_word, uint32_t addr_
 }
 
 /**
- * Syncronization on single column
+ * @brief Synchronization on single column (COLUMN_MASK, LSBAND).
  *
- * @param collective_word Tile-local word participating in the collective AND operation
- * @param addr_offset Destination address offset
+ * Followed by a compiler memory barrier.
+ *
+ * @param[in] collective_word Tile-local word participating in the collective AND operation
+ * @param[in] addr_offset     Destination address offset (added to COLLECTIVE_ADDR_OFFSET)
  */
 static inline void floo_narrow_sync_column(uint32_t collective_word, uint32_t addr_offset)
 {
@@ -106,10 +133,12 @@ static inline void floo_narrow_sync_column(uint32_t collective_word, uint32_t ad
 }
 
 /**
- * Syncronization on entire mesh
+ * @brief Synchronization on entire mesh (MESH_MASK, LSBAND).
  *
- * @param collective_word Tile-local word participating in the collective AND operation
- * @param addr_offset Destination address offset
+ * Followed by a compiler memory barrier.
+ *
+ * @param[in] collective_word Tile-local word participating in the collective AND operation
+ * @param[in] addr_offset     Destination address offset (added to COLLECTIVE_ADDR_OFFSET)
  */
 static inline void floo_narrow_sync_mesh(uint32_t collective_word, uint32_t addr_offset)
 {
