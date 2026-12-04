@@ -1,8 +1,4 @@
-// Copyright 2026 ETH Zurich, University of Bologna and Fondazione Chips-IT.
-// Licensed under the Apache License, Version 2.0, see LICENSE for details.
-// SPDX-License-Identifier: Apache-2.0
-//
-// PULP cluster task of gs_view_clip_transform_fp16: near flag = (view z > near)
+// gs_view_clip_transform_fp16: near flag = (view z > near)
 // for `count` Gaussians, as an int16 compare of the fp16 bit patterns (a
 // positive fp16 orders like its bits, a negative one is a negative int16).
 //

@@ -1,13 +1,3 @@
-# Copyright 2026 ETH Zurich, University of Bologna and Fondazione Chips-IT.
-# Licensed under the Apache License, Version 2.0, see LICENSE for details.
-# SPDX-License-Identifier: Apache-2.0
-#
-# Stage 2 of the 3DGS preprocessing chain with fp16 operands: RedMulE computes
-# the view / clip transform as a tiled GEMM, Spatz and the PULP cluster the near
-# flags. Geometry: include/gs_s2h_params.h, dataset: include/gs_s2h_data.h
-# (gen_s2h.py). RedMulE has no program of its own: redmule_task/ is compiled
-# into the CV32 executable.
-
 set(TEST_NAME gs_view_clip_transform_fp16)
 set(GS_S2H_INC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 

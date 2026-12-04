@@ -1,7 +1,3 @@
-// Copyright 2026 ETH Zurich, University of Bologna and Fondazione Chips-IT.
-// Licensed under the Apache License, Version 2.0, see LICENSE for details.
-// SPDX-License-Identifier: Apache-2.0
-//
 // RedMulE part of gs_view_clip_transform_fp16, run by the CV32.
 //
 // RedMulE is a HWPE: the CV32 writes the job into its memory-mapped registers

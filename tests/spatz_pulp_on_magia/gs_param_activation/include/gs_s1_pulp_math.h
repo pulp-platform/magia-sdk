@@ -1,7 +1,3 @@
-// Copyright 2026 ETH Zurich, University of Bologna and Fondazione Chips-IT.
-// Licensed under the Apache License, Version 2.0, see LICENSE for details.
-// SPDX-License-Identifier: Apache-2.0
-//
 // gs_stage1_activation_stream -- PULP cluster math of stage 1.
 //
 // exp(x), every lane:

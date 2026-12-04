@@ -1,4 +1,4 @@
-// gs_world_to_camera -- stage 2 of the 3DGS preprocessing chain 
+// gs_view_clip_transform -- stage 2 of the 3DGS preprocessing chain 
 // (fused world-to-view / world-to-clip transform and near-plane flag) as a stream over
 // the whole MAGIA v4 mesh, with the PULP cluster and Spatz of every tile working
 // on the same chunk at once.

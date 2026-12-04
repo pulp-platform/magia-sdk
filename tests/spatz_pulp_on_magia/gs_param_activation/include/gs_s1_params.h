@@ -1,4 +1,4 @@
-// gs_stage1_activation_streaming -- shared between the CV32 control core, the Spatz
+// gs_param_activation -- shared between the CV32 control core, the Spatz
 // and the PULP cluster.
 //
 // Stage 1 of the 3DGS preprocessing chain: activation of the raw 3DGS parameters.

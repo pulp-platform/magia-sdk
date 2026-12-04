@@ -1,4 +1,4 @@
-// gs_stage1_activation_stream -- stage 1 of the 3DGS preprocessing chain (activation of the raw 3DGS parameters)
+// gs_param_activation -- stage 1 of the 3DGS preprocessing chain (activation of the raw 3DGS parameters)
 // as a stream over the whole MAGIA v4 mesh, with the PULP cluster and Spatz of
 // every tile working on the same chunk at once.
 //
@@ -56,8 +56,6 @@ static void dma_out(uint32_t src, uint32_t col)
     eu_idma_wait_o2a(WAIT_MODE);
 }
 
-/* Point both parameter blocks at buffer b and start both engines. The constant
- * part of the blocks was written once by params_init(). */
 static void launch(volatile gs_s1_params_t *sp, volatile gs_s1_params_t *pp, uint32_t l1, uint32_t b)
 {
     const uint32_t in = buf_in(l1, b), out = buf_out(l1, b);

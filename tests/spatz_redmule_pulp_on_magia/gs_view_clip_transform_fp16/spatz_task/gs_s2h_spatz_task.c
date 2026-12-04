@@ -1,7 +1,3 @@
-// Copyright 2026 ETH Zurich, University of Bologna and Fondazione Chips-IT.
-// Licensed under the Apache License, Version 2.0, see LICENSE for details.
-// SPDX-License-Identifier: Apache-2.0
-//
 // Spatz task of gs_view_clip_transform_fp16: near flag = (view z > near) for
 // `count` Gaussians, on the fp16 bit patterns read as int16.
 //
@@ -9,8 +5,6 @@
 // Integer only, no masks (e16, LMUL = 2, 32 elements per strip):
 //   z' = max(z, 0)            negative z -> 0 (never > near, since near > 0)
 //   d  = near - z'            in [near - 0x7FFF, near]: no int16 overflow
-//   flag = d >> 15 (logical)  1 iff z' > near
-// Uses the vector integer unit only: no fp group, no SPATZ_FPU_FENCE needed.
 
 #include "tile.h"
 #include "gs_s2h_params.h"

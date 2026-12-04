@@ -181,7 +181,6 @@ static void run_stream(volatile gs_s2h_params_t *sp, volatile gs_s2h_params_t *p
     st->total = perf_get_cycles() - t0;
 }
 
-/* ---------------- check of the last chunk ---------------- */
 static inline float u2f(uint32_t u)
 {
     union {
