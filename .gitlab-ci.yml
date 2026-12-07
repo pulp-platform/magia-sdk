@@ -417,7 +417,7 @@ magia_tiles_4_gvsoc_sim_spatz_CV32E40P:
         - "test_flat_attn_pipeopt4" 
         - "test_mhsa_pipeopt4" 
         - "test_mhsa_pipeopt4_masked"
-        - "test_gqa_pipeopt4_rope"
+        #- "test_gqa_pipeopt4_rope" - Removed because GVSOC currently has a iDMA/interconnect failure
   dependencies:
     - clone_magia
     - magia_tiles_4_CV32E40P
