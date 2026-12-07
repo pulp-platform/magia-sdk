@@ -43,18 +43,17 @@ typedef struct node {
 /**
  * @brief Atomically increase the value stored in @p addr by an immediate value.
  *
- * Issues `amoadd.w`; the previous memory value is discarded.
+ * Issues `amoadd.w` and returns its rd, i.e. the value stored in @p addr before the add.
  *
  * @param[in] addr       Address of the 32-bit word to update.
  * @param[in] immediate  Value to add.
- * @return Always 0.
+ * @return The old value at @p addr (before adding @p immediate).
  */
 int amo_add_immediate(uint32_t addr, uint32_t immediate)
 {
-    asm volatile("addi t0, %0, 0" ::"r"(addr) : "t0");
-    asm volatile("mv t1, %0" ::"r"(immediate) : "t1");
-    asm volatile("amoadd.w t2, t1, (t0)" ::: "t2", "t1", "t0");
-    return 0;
+    int old;
+    asm volatile("amoadd.w %0, %2, (%1)" : "=r"(old) : "r"(addr), "r"(immediate) : "memory");
+    return old;
 }
 
 /**

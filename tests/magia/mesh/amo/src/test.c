@@ -50,9 +50,23 @@ int main(void)
      * Iterate N_ITERS times over the L1 counters of all the mesh tiles, increasing them by 1.
      * No errors and contention should occur by using AMO.
      */
+    /**
+     * amo_add_immediate() returns the counter value before the add: it must lie in
+     * [INITIAL_VALUE, INITIAL_VALUE + N_ITERS * NUM_HARTS) and, for each counter, strictly grow
+     * between two adds of this tile (the other tiles' adds only increase it further).
+     */
+    uint32_t amo_errors = 0;
+    uint32_t last_old[NUM_HARTS];
+    for (uint8_t j = 0; j < NUM_HARTS; j++)
+        last_old[j] = INITIAL_VALUE - 1;
+
     for (uint32_t i = 0; i < N_ITERS; i++) {
         for (uint8_t j = 0; j < NUM_HARTS; j++) {
-            amo_add_immediate(get_l1_base(j), 1);
+            uint32_t old = (uint32_t)amo_add_immediate(get_l1_base(j), 1);
+            if (old < INITIAL_VALUE || old >= INITIAL_VALUE + N_ITERS * NUM_HARTS ||
+                old <= last_old[j])
+                amo_errors++;
+            last_old[j] = old;
         }
     }
 
@@ -63,8 +77,20 @@ int main(void)
 #endif
 
     /**
-     * 3. Check if the counter has the correct value.
+     * 3. Check if the counter has the correct value, both read directly and as the old value
+     * returned by an add of 0.
      */
+    uint32_t final_old = (uint32_t)amo_add_immediate(l1_tile_base, 0);
+    if (final_old != (INITIAL_VALUE + N_ITERS * NUM_HARTS))
+        amo_errors++;
+
+    if (amo_errors) {
+        printf("Error: %d wrong amo_add_immediate return values (final old value %d)\n",
+               amo_errors,
+               final_old);
+        return 1;
+    }
+
     if (*(volatile uint32_t *)(l1_tile_base) != (INITIAL_VALUE + N_ITERS * NUM_HARTS)) {
 #if EVAL == 1
         printf("Error: expected %d but got %d\n",

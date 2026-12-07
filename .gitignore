@@ -68,7 +68,7 @@ power_report.csv
 trace_file.txt
 transcript
 gvsoc_config.json
-docs/
+docs/html/
 build-cv32/
 cv32-toolchain/
 llvm-project/
