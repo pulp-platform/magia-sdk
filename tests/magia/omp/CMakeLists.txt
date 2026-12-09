@@ -10,8 +10,10 @@
 if(HERO_FOUND)
   add_subdirectory(offload)
   add_subdirectory(axpy)
+  add_subdirectory(axpy_dma)
   add_subdirectory(matvec)
   add_subdirectory(gesummv)
+  add_subdirectory(gesummv_dma)
   add_subdirectory(mathf)
 else()
   message(STATUS "[MAGIA-SDK] HERO toolchain not found (${HERO_INSTALL}) or CV32 llc not found "
