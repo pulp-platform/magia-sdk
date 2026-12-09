@@ -41,7 +41,7 @@
  * and reaches us through PULP_CFLAGS_DEFINES.
  * ========================================================================== */
 
-#if defined(CV32E40P) && (CV32E40P == 1)
+#if defined(CV32E40P) || defined(CV32E40PX)
 #define NN_OP_MAX2   "cv.max.h"
 #define NN_OP_SUB2   "cv.sub.h"
 #define NN_OP_SDOTSP "cv.sdotsp.h"

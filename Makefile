@@ -111,9 +111,9 @@ layer_depth		?= 2
 
 # Building options
 target_platform ?= magia
-control_core 	?= CV32E40P
-compiler 		?= GCC_MULTILIB
-tiles 			?= 2
+control_core 	?= CV32E40PX
+compiler 		?= LLVM
+tiles 			?= 4
 spatz			?= 1
 clear_bss		?= 0
 verbose			?= 0
@@ -345,7 +345,7 @@ else ifeq ($(platform), verilator)
 	@test -x "$(MAGIA_VERILATOR_BIN_DIR)/$(TESTBENCH_NAME)" || {								\
 	  echo "error: no Verilator model at $(MAGIA_VERILATOR_BIN_DIR)/$(TESTBENCH_NAME)" >&2;	\
 	  echo "       build it in the MAGIA repo first:" >&2;				\
-	  echo "         make verilate core=CV32E40P mesh_dv=1" >&2;		\
+	  echo "         make verilate core=CV32E40PX mesh_dv=1" >&2;		\
 	  exit 1; }
 	$(MAKE) rtl_stimuli test=$(test) core=$(control_core)
 # No modelsim.ini/work symlinks: the verilated model is self-contained. Run it

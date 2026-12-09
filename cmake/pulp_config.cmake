@@ -15,7 +15,7 @@ set(PULP_CORE_COUNT 8 CACHE STRING "Number of PULP cores per cluster")
 set(PULP_ARCH rv CACHE STRING "PULP32 ARCH prefix")
 set(PULP_XLEN 32 CACHE STRING "PULP32 XLEN")
 if (${COMPILER_NAME} STREQUAL "riscv64-unknown-elf-gcc" OR ${COMPILER_NAME} STREQUAL "LLVM")
-set(PULP_XTEN imc_xcvalu_xcvbi_xcvbitmanip_xcvhwlp_xcvmac_xcvmem_xcvsimd_xcvelw_zfinx_zhinxmin CACHE STRING "PULP32 ISA extensions")
+set(PULP_XTEN imac_xcvalu_xcvbi_xcvbitmanip_xcvhwlp_xcvmac_xcvmem_xcvsimd_xcvelw_zfinx_zhinxmin CACHE STRING "PULP32 ISA extensions")
 else ()
 set(PULP_XTEN imcxgap9 CACHE STRING "PULP32 ISA extensions")
 endif ()
@@ -62,8 +62,7 @@ set(PULP_CFLAGS_DEFINES
     "-DPULP_CORE_COUNT=${PULP_CORE_COUNT}"
     "-DPULP_CLUSTER=${PULP_CLUSTER}"
     "-DPULP_TARGET"
-    "-DCV32E40P=1"
-    "-DCV32E40X=0"
+    "-DCV32E40PX"
     "-DPROFILE_CMP=${PROFILE_CMP}"
     "-DPROFILE_CMI=${PROFILE_CMI}"
     "-DPROFILE_CMO=${PROFILE_CMO}"

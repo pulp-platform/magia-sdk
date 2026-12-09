@@ -52,7 +52,7 @@ there. RTL and Verilator runs work in `$(MAGIA_RTL_DIR)/sw/tests/<test>/`.
 | `tiles` | `1`, `2`, `4`, `8`, `16` (`2`) | Mesh side: NxN tiles. `1` builds and runs a single tile. |
 | `pulp_cores` | `0`..`8` (`8`) | Cores of the PULP cluster of each tile; `0` disables the cluster and its tests. |
 | `spatz` | `0`, `1` (`1`) | Builds the Spatz tests (and the GVSoC target with Spatz). |
-| `control_core` | `CV32E40P`, `CV32E40X` (`CV32E40P`) | Control core of the tile. |
+| `control_core` | `CV32E40PX`, `CV32E40P`, `CV32E40X` (`CV32E40PX`) | Control core of the tile, see [Setup](setup.md#isa). The MAGIA RTL supports `CV32E40PX` only; `CV32E40X` is not supported with `compiler=LLVM`. The PULP cluster always uses CV32E40PX cores. |
 | `compiler` | `GCC_MULTILIB`, `LLVM`, `GCC_PULP` (`GCC_MULTILIB`) | Toolchain, see [Setup](setup.md#compilers). |
 | `test` | test name | With `make build`, builds only this test; with `make run`, the test to run. |
 | `CMAKE_BUILDDIR` | path (`./build`) | CMake build directory. |

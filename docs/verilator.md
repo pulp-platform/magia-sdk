@@ -25,21 +25,16 @@ stops with an error if there is no model.
 
 ## Where the model is
 
-MAGIA builds the model into a directory that depends on the mesh and on the control core, but
-`make run` always looks in `$(MAGIA_RTL_DIR)/verilator/build/obj_dir` (only the binary name is chosen
-automatically). For the other models, pass `MAGIA_VERILATOR_BIN_DIR`:
+MAGIA builds one model at a time in `$(MAGIA_RTL_DIR)/verilator/build/obj_dir`, where `make run` looks
+for it. The binary name follows `tiles`:
 
-| Model | Directory | Binary |
-|---|---|---|
-| Mesh (`tiles` >= 2), CV32E40P | `verilator/build/obj_dir` (default) | `Vmagia_tb` |
-| Mesh, CV32E40X | `verilator/build-cv32e40x/obj_dir` | `Vmagia_tb` |
-| Single tile (`tiles=1`), CV32E40P | `verilator/build-tile/obj_dir` | `Vmagia_tile_tb` |
-| Single tile, CV32E40X | `verilator/build-tile-cv32e40x/obj_dir` | `Vmagia_tile_tb` |
+| Model | Binary |
+|---|---|
+| Mesh (`tiles` >= 2) | `Vmagia_tb` |
+| Single tile (`tiles=1`) | `Vmagia_tile_tb` |
 
-```sh
-make run test=test_helloworld platform=verilator tiles=1 \
-     MAGIA_VERILATOR_BIN_DIR=$MAGIA_RTL_DIR/verilator/build-tile/obj_dir
-```
+Building another model (a different `tiles` or `control_core`) replaces the previous one. To use a
+model kept somewhere else, pass `MAGIA_VERILATOR_BIN_DIR=<dir containing the binary>`.
 
 To remove a Verilator build: `make rtl-clean platform=verilator`. Without `platform=verilator` this
 runs the QuestaSim `hw-clean-all`, which deletes `.bender` and so invalidates any Verilator model
