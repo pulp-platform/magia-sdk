@@ -43,8 +43,8 @@ spatz					?= 1
 pulp_cores				?= 8
 eval					?= 1
 target_platform 		?= magia
-control_core    		?= CV32E40P
-compiler				?= GCC_MULTILIB
+control_core    		?= CV32E40PX
+compiler				?= LLVM
 
 platform 				?= gvsoc
 GVRUN					?= gvrun

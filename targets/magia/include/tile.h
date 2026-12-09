@@ -50,7 +50,7 @@
 #include "utils/cluster_eu_isa_utils.h"
 #endif
 
-#if CV32E40X == 1
+#if defined(CV32E40X) || defined(CV32E40PX)
 #include "utils/amo_utils.h"
 #endif
 

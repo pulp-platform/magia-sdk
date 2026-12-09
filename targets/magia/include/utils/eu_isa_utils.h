@@ -214,9 +214,9 @@ static inline unsigned int evt_read32(unsigned int addr)
 {
     unsigned int value = 0;
 #if STALLING == 0
-#if CV32E40P == 1
+#if defined(CV32E40P) || defined(CV32E40PX)
     __asm__ __volatile__("cv.elw %0, 0(%1)" : "=r"(value) : "r"(addr) : "memory");
-#elif CV32E40X == 1
+#elif defined(CV32E40X)
     __asm__ __volatile__("lw %0, 0(%1)" : "=r"(value) : "r"(addr) : "memory");
 #else
     printf("ERROR: Unrecognized control core selected.\n");

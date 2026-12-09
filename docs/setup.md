@@ -38,7 +38,7 @@ Pick the toolchain with the `compiler` option:
 The compiler must be on your `PATH`: check with `which riscv64-unknown-elf-gcc`, and add it with
 `export PATH=<dir containing the compiler>:$PATH`.
 
-With CV32E40P the compiler must support the CORE-V `xcv*` extensions. If yours does not, build one
+With CV32E40P or CV32E40PX the compiler must support the CORE-V `xcv*` extensions. If yours does not, build one
 following [these steps](https://github.com/FrancescoConti/corev-gnu-toolchain). To use a different
 toolchain, edit `cmake/toolchain_gcc_multilib.cmake` (or `cmake/toolchain_gcc_pulp.cmake`) and make
 sure it supports the ISA and ABI set in `CMakeLists.txt`.
@@ -58,15 +58,27 @@ cached there: when you change it, rebuild from a clean build directory (`make cl
 
 ### ISA
 
-The ISA follows `control_core` and `compiler` (see `CMakeLists.txt`):
+The ISA of the control core follows `control_core` and `compiler` (see `CMakeLists.txt`):
 
-| `control_core` | GCC | LLVM |
+| `control_core` | GCC (`GCC_MULTILIB`) | LLVM |
 |---|---|---|
-| `CV32E40P` (default) | `rv32imc_xcv*_zfinx_zhinxmin` | `rv32imac_zicsr_zifencei_zfinx_zhinx_xcv*` |
-| `CV32E40X` | `rv32imac_zfinx_zhinxmin` | `rv32imac_zfinx_zhinxmin` |
+| `CV32E40PX` (default) | `rv32imac_xcv*_zfinx_zhinxmin` | `rv32imac_zicsr_zifencei_zfinx_zhinx_xcv*` |
+| `CV32E40P` | `rv32imac_xcv*_zfinx_zhinxmin` | `rv32imac_zicsr_zifencei_zfinx_zhinx_xcv*` |
+| `CV32E40X` | `rv32imac_zfinx_zhinxmin` | not supported |
 
-CV32E40X is only the control core of the tile: the PULP cluster always uses CV32E40P cores, and is
-always compiled for CV32E40P.
+`GCC_PULP` always uses `rv32imcxgap9`.
+
+The MAGIA RTL (`platform=rtl` and `platform=verilator`) is built with CV32E40PX control cores only;
+`CV32E40P` and `CV32E40X` can still be selected to build the software.
+
+The build defines a C macro named after the control core (`-DCV32E40P`, `-DCV32E40PX` or
+`-DCV32E40X`); test for it with `defined(...)`. CV32E40P and CV32E40PX share the CORE-V `xcv*`
+extensions (e.g. `cv.elw` for the Event Unit); the atomic operations (`amo_utils.h` and the `amo*`
+tests) are only enabled with CV32E40PX and CV32E40X.
+
+The PULP cluster is compiled for CV32E40PX cores, independently of `control_core`, with the ISA
+`rv32imc_xcv*_zfinx_zhinxmin` (`PULP_XTEN` in `cmake/pulp_config.cmake`). The cluster cores do not
+support atomic operations: do not use `amo_utils.h` in cluster tasks.
 
 ## Other tools
 

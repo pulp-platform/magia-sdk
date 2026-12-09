@@ -92,13 +92,9 @@ inline void amo_increment(volatile uint32_t addr)
 void amo_lock(volatile uint32_t tail, volatile uint32_t mynode)
 {
     ((volatile lock_node *)(mynode))->next = NULL;
-    volatile uint32_t prev_node;
-    asm volatile("addi t0, %0, 0" ::"r"(tail) : "t0");
-    asm volatile("addi t1, %0, 0" ::"r"(mynode) : "t1");
-    asm volatile("addi t2, %0, 0" ::"r"(mynode) : "t2");
-    asm volatile("amoswap.w t2, t1, (t0)" ::: "t2", "t1", "t0");
-    asm volatile("mv %0, t2" : "=r"(prev_node)::"t2");
-    if (prev_node != NULL) {
+    uint32_t prev_node;
+    asm volatile("amoswap.w %0, %2, (%1)" : "=r"(prev_node) : "r"(tail), "r"(mynode) : "memory");
+    if (prev_node != 0) {
         ((volatile lock_node *)(mynode))->locked  = 1;
         ((volatile lock_node *)(prev_node))->next = ((volatile lock_node *)(mynode));
         while (((volatile lock_node *)(mynode))->locked == 1) {
@@ -114,10 +110,10 @@ void amo_lock(volatile uint32_t tail, volatile uint32_t mynode)
  *
  * First, @p mynode checks whether its `next` field has been set by another ::lock_node.
  * If it has, @p mynode sets the `locked` field of the `next` node to 0 to hand the lock over.
- * Otherwise it tries to atomically set the tail to NULL (`lr.w` / `sc.w`, only if the tail still
- * points to @p mynode) to completely free the list. If this fails (because a new node has
- * registered to the tail), @p mynode waits until the new node sets its `next` pointer, then
- * releases that node (sets its `locked` to 0) and returns.
+ * Otherwise it tries to atomically set the tail to NULL (`lr.w` / `sc.w`) to completely free the
+ * list. If this fails, @p mynode verifies if the error was caused by a new node, waits until the
+ * new node sets its `next` pointer. It then releases that node (sets its `locked` to 0) and
+ * returns.
  *
  * @param[in] tail    Same tail pointer address passed to amo_lock().
  * @param[in] mynode  Same ::lock_node address passed to amo_lock().
@@ -127,19 +123,26 @@ void amo_unlock(volatile uint32_t tail, volatile uint32_t mynode)
     volatile uint32_t curr_tail;
     volatile uint32_t retval = 0;
     if (((volatile lock_node *)(mynode))->next == NULL) {
-        asm volatile("addi t1, %0, 0" ::"r"(tail) : "t1");
-        asm volatile("lr.w t0, (t1)" ::: "t0", "t1");
-        asm volatile("mv %0, t0" : "=r"(curr_tail)::"t0");
-        if (curr_tail == mynode) {
-            asm volatile("sc.w t0, x0, (t1)" ::: "t1", "t0");
-            asm volatile("mv %0, t0" : "=r"(retval)::"t0");
-            if (retval == 0)
-                return;
-        }
+        uint32_t freed;
+        asm volatile("1: lr.w   t0, (%1)\n"
+                     "   li     %0, 0\n"
+                     "   bne    t0, %2, 2f\n" // someone else is the tail, branch into 2 below
+                                              // without clearing the tail
+                     "   sc.w   t0, zero, (%1)\n"
+                     "   bnez   t0, 1b\n" // SC failed: go back to 1 and check if it failed because
+                                          // someone actually enqueued
+                     "   li     %0, 1\n"  // tail is cleared, can safely unlock
+                     "2:\n"
+                     : "=&r"(freed)
+                     : "r"(tail), "r"(mynode)
+                     : "t0", "memory");
+        if (freed)
+            return;
     }
     while (((volatile lock_node *)(mynode))->next == NULL)
         ;
     ((volatile lock_node *)(mynode))->next->locked = 0;
+    return;
 }
 
 /**

@@ -137,13 +137,13 @@ exit:
 # that a pending one (e.g. a completion pulse that no wait consumed) neither
 # makes it run past exit nor spin in the loop below
  csrw    mie, zero
-#if CV32E40P == 1
+#if defined(CV32E40P) || defined(CV32E40PX) 
  li      a1, 0x00000700  # EU_CORE_MASK
  sw      zero, 0(a1)
 exit_park:
  cv.elw	 zero, 0x38(a1)  # EU_CORE_EVENT_WAIT
  j       exit_park
-#elif CV32E40X == 1
+#elif defined(CV32E40X)
 exit_park:
  wfi
  j       exit_park
