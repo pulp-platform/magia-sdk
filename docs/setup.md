@@ -29,13 +29,13 @@ Pick the toolchain with the `compiler` option:
 
 | `compiler` | Control core and PULP cluster | Spatz tasks | Notes |
 |---|---|---|---|
-| `GCC_MULTILIB` (default) | `riscv64-unknown-elf-gcc` (CORE-V GCC, multilib) | `clang` from `LLVM_INSTALL_DIR` | The flow used by the CI. |
-| `LLVM` | `clang` from `cv32-toolchain/` | `clang` from `LLVM_INSTALL_DIR` (default: `cv32-toolchain/`) | One toolchain for everything. |
+| `LLVM` (default) | `clang` from `cv32-toolchain/` | `clang` from `LLVM_INSTALL_DIR` (default: `cv32-toolchain/`) | One toolchain for everything. The flow used by the CI. |
+| `GCC_MULTILIB` | `riscv64-unknown-elf-gcc` (CORE-V GCC, multilib) | `clang` from `LLVM_INSTALL_DIR` | |
 | `GCC_PULP` | `riscv32-unknown-elf-gcc` (PULP GCC) | `clang` from `LLVM_INSTALL_DIR` | ISA `rv32imcxgap9`. |
 
 ### GCC
 
-The compiler must be on your `PATH`: check with `which riscv64-unknown-elf-gcc`, and add it with
+Only needed with `compiler=GCC_MULTILIB` or `compiler=GCC_PULP`. The compiler must be on your `PATH`: check with `which riscv64-unknown-elf-gcc`, and add it with
 `export PATH=<dir containing the compiler>:$PATH`.
 
 With CV32E40P or CV32E40PX the compiler must support the CORE-V `xcv*` extensions. If yours does not, build one
@@ -46,7 +46,9 @@ sure it supports the ISA and ABI set in `CMakeLists.txt`.
 ### LLVM / clang
 
 `make llvm` runs `scripts/build-cv32-toolchain.sh`, which builds a clang toolchain with the CV32 and
-Spatz extensions into `cv32-toolchain/`. The Spatz tasks are compiled with it unless you export
+Spatz extensions into `cv32-toolchain/`. It is required by the default `compiler=LLVM`, which compiles
+the control core, the PULP cluster and the Spatz tasks with it. With the GCC flows, the Spatz tasks
+are still compiled with it unless you export
 another Spatz-capable LLVM install directory (the parent of its `bin/`):
 
 ```sh

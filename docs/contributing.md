@@ -61,7 +61,7 @@ before running it. The outputs are stored in the `scripts/regression_output_*` f
 CI runs via GitHub Actions (`.github/workflows/github-ci.yml`). It does **not** run the tests on
 GitHub: it mirrors the branch to a GitLab instance at
 `iis-git.ee.ethz.ch/github-mirror/magia-sdk-mirror` and waits for that pipeline (`.gitlab-ci.yml`:
-builds, QuestaSim and GVSoC runs, with `compiler=GCC_MULTILIB`) to complete. A `GITLAB_TOKEN` secret
+builds, QuestaSim and GVSoC runs, with `compiler=LLVM` and `control_core=CV32E40PX`) to complete. A `GITLAB_TOKEN` secret
 with `read_api` scope must be configured on the GitHub repository. CI is skipped for forks.
 
 ### Reading CI failure logs

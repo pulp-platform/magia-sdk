@@ -14,7 +14,7 @@ make run test=test_helloworld platform=verilator tiles=4
 `make MAGIA platform=verilator` applies the same parameter edits to the RTL as the QuestaSim build,
 then Verilates instead of running `build-hw`. The mesh geometry is compiled into the model, so
 **`tiles` must be the same for `MAGIA`, `build` and `run`**, and the model has to be rebuilt whenever
-`tiles`, `control_core`, `fsync_mode` or the RTL itself changes. `make run` never rebuilds it, and
+`tiles`, `control_core`, `fsync`, `fsync_mode` or the RTL itself changes. `make run` never rebuilds it, and
 stops with an error if there is no model.
 
 ## Requirements

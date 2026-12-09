@@ -75,6 +75,9 @@ verilator_threads	?= 4
 # predating platform= keep working unchanged.
 hw_platform	:= $(if $(platform),$(platform),rtl)
 
+# Include fsync in RTL model
+fsync ?= 1 
+
 # Simulator inputs, relative to the test build dir. Same contract for questasim
 # and verilator: both drive the magia_tb testbench in the MAGIA repo, so these
 # mirror its own defaults.
@@ -416,9 +419,9 @@ endif
 # Hardware build command, the only part of `make MAGIA` that differs per simulator.
 # Recursively expanded on purpose: set_mesh rewrites mesh_dv while the target runs.
 ifeq ($(hw_platform), verilator)
-HW_BUILD_CMD = make verilate > verilate.log mesh_dv=$(mesh_dv) VERILATOR_JOBS=$(verilator_jobs) VERILATOR_THREADS=$(verilator_threads) core=$(control_core)
+HW_BUILD_CMD = make verilate > verilate.log mesh_dv=$(mesh_dv) VERILATOR_JOBS=$(verilator_jobs) VERILATOR_THREADS=$(verilator_threads) core=$(control_core) fsync=$(fsync)
 else
-HW_BUILD_CMD = make build-hw > build-hw.log mesh_dv=$(mesh_dv) fast_sim=$(fast_sim) core=$(control_core)
+HW_BUILD_CMD = make build-hw > build-hw.log mesh_dv=$(mesh_dv) fast_sim=$(fast_sim) core=$(control_core) fsync=$(fsync)
 endif
 
 MAGIA: set_mesh
@@ -452,7 +455,7 @@ ifneq (,$(filter $(build_mode), update synth profile))
 	curl --proto '=https' --tlsv1.2 https://pulp-platform.github.io/bender/init -sSf | sh -s -- --local && \
 	export PATH=$$(pwd):$$PATH														&& \
 	python -m pip install --upgrade "setuptools<81"									&& \
-	make vsim-scripts > vsim-scripts.log mesh_dv=$(mesh_dv)	core=$(control_core)	&& \
+	make vsim-scripts > vsim-scripts.log mesh_dv=$(mesh_dv)	core=$(control_core) fsync=$(fsync)	&& \
 	$(HW_BUILD_CMD)
 else
 	$(error unrecognized mode (acceptable build modes: update|profile|synth).)

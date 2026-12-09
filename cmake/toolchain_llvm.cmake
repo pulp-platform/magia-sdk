@@ -12,7 +12,10 @@ set(CMAKE_SYSTEM_NAME Generic)
 
 set(LLVM_TAG llvm)
 
-set(TOOLCHAIN_DIR ${CMAKE_SOURCE_DIR}/cv32-toolchain)
+set(TOOLCHAIN_DIR "$ENV{LLVM_INSTALL_DIR}" CACHE PATH "Path to LLVM installation")
+if (NOT TOOLCHAIN_DIR)
+    set(TOOLCHAIN_DIR "${CMAKE_SOURCE_DIR}/cv32-toolchain" CACHE PATH "Path to LLVM installation" FORCE)
+endif()
 
 set(CMAKE_C_COMPILER ${TOOLCHAIN_DIR}/bin/clang)
 set(COMPILER_NAME LLVM)
