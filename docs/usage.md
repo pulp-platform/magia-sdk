@@ -9,7 +9,7 @@ The `make` targets, the rules for rebuilding, and every option. All options are 
 |---|---|
 | `make gvsoc_init` | Clones GVSoC into `gvsoc/` at the commits pinned in `scripts/deps.env` (recommended). |
 | `make gvsoc tiles=N` | Builds the GVSoC target for an NxN mesh with `pulp_cores` PULP cores (default 8) and Spatz enabled or not (`spatz`). |
-| `make MAGIA tiles=N [platform=verilator]` | Builds the MAGIA RTL in `MAGIA_RTL_DIR`: the QuestaSim libraries by default (`platform=rtl`), or a Verilator model. It edits the MAGIA sources for `tiles` and `fsync_mode`, and uses `build_mode` and `control_core`. It takes time and may print a spurious error during the NoC initialization. |
+| `make MAGIA tiles=N [platform=verilator]` | Builds the MAGIA RTL in `MAGIA_RTL_DIR`: the QuestaSim libraries by default (`platform=rtl`), or a Verilator model. It edits the MAGIA sources for `tiles` and `fsync_mode`, and uses `build_mode`, `control_core` and `fsync`. It takes time and may print a spurious error during the NoC initialization. |
 | `make build tiles=N` | Builds all the test binaries into `CMAKE_BUILDDIR` (default `build/`); `test=<name>` builds one test only, `verbose=1` prints the full CMake and compiler output. |
 | `make run test=<name> platform=<gvsoc\|rtl\|verilator> tiles=N` | Runs a test. `platform` is required. |
 | `make run_profiling test=<name> tiles=N` | Runs a test on GVSoC and produces a Perfetto trace, see [Profiling](profiling.md). |
@@ -27,7 +27,7 @@ The `make` targets, the rules for rebuilding, and every option. All options are 
 | `pulp_cores` | yes | — | yes |
 | `spatz` | yes | — | yes |
 | `control_core` | — | yes | yes |
-| `fsync_mode`, `build_mode` | — | yes | — |
+| `fsync`, `fsync_mode`, `build_mode` | — | yes | — |
 | `compiler` and the other build options | — | — | yes |
 
 `make run platform=gvsoc` selects the GVSoC target from `tiles` and `pulp_cores`: run with the same
@@ -49,11 +49,11 @@ there. RTL and Verilator runs work in `$(MAGIA_RTL_DIR)/sw/tests/<test>/`.
 | Option | Values (default) | Description |
 |---|---|---|
 | `target_platform` | `magia` (`magia`) | Target platform. Only `magia` (MAGIA v4) is supported, for now. |
-| `tiles` | `1`, `2`, `4`, `8`, `16` (`2`) | Mesh side: NxN tiles. `1` builds and runs a single tile. |
+| `tiles` | `1`, `2`, `4`, `8`, `16` (`4`) | Mesh side: NxN tiles. `1` builds and runs a single tile. |
 | `pulp_cores` | `0`..`8` (`8`) | Cores of the PULP cluster of each tile; `0` disables the cluster and its tests. |
 | `spatz` | `0`, `1` (`1`) | Builds the Spatz tests (and the GVSoC target with Spatz). |
 | `control_core` | `CV32E40PX`, `CV32E40P`, `CV32E40X` (`CV32E40PX`) | Control core of the tile, see [Setup](setup.md#isa). The MAGIA RTL supports `CV32E40PX` only; `CV32E40X` is not supported with `compiler=LLVM`. The PULP cluster always uses CV32E40PX cores. |
-| `compiler` | `GCC_MULTILIB`, `LLVM`, `GCC_PULP` (`GCC_MULTILIB`) | Toolchain, see [Setup](setup.md#compilers). |
+| `compiler` | `LLVM`, `GCC_MULTILIB`, `GCC_PULP` (`LLVM`) | Toolchain, see [Setup](setup.md#compilers). |
 | `test` | test name | With `make build`, builds only this test; with `make run`, the test to run. |
 | `CMAKE_BUILDDIR` | path (`./build`) | CMake build directory. |
 | `verbose` | `0`, `1` (`0`) | `make build` prints the full CMake configure trace and compiler command lines. |
@@ -70,6 +70,7 @@ there. RTL and Verilator runs work in `$(MAGIA_RTL_DIR)/sw/tests/<test>/`.
 | `platform` | `rtl`, `verilator`, `gvsoc` | Simulation platform. Required by `make run`; `make MAGIA` and `make rtl-clean` default to `rtl`. |
 | `MAGIA_RTL_DIR` | path (`..`) | MAGIA checkout. |
 | `build_mode` | `update`, `profile`, `synth` (`update`) | How `make MAGIA` builds the RTL. |
+| `fsync` | `0`, `1` (`1`) | Includes the FractalSync network (in the mesh and in every tile) in the RTL. With `0`, tests that use FractalSync (currently) cannot run on RTL. |
 | `fsync_mode` | `stall`, `interrupt` (`stall`) | FractalSync synchronization behaviour, built into the RTL. |
 | `gui` | `0`, `1` (`0`) | QuestaSim: opens the simulator GUI. Verilator: dumps an FST waveform (see [Verilator](verilator.md)). |
 | `fast_sim` | `0`, `1` (`0`) | QuestaSim only: disables signal tracking for faster simulation. |

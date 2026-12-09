@@ -18,7 +18,7 @@ variables:
   RISCV_GCC_BINROOT: /usr/pack/pulpsdk-1.0-kgf/artifactory/pulp-sdk-release/pkg/pulp_riscv_gcc/1.0.16/bin
   OPENHW_GCC_BINROOT: /usr/scratch2/lagrev5/anadalini/cv32e40p-gcc-toolchain/bin
   PYENV_BINROOT: /home/adequi/.pyenv/bin
-  LLVM_DIR: /usr/pack/riscv-1.0-kgf/spatz-llvm-2023.08.10/
+  LLVM_DIR: /usr/scratch2/lagrev5/adequi/cv32-toolchain
   GIT_CLONE_PATH: "$CI_BUILDS_DIR/$CI_CONCURRENT_ID/$CI_PROJECT_NAME"
   GIT_STRATEGY: fetch
   GIT_CLEAN_FLAGS: "-ffdx"
@@ -32,34 +32,20 @@ variables:
 
 stages:
   - clone
-  - build_tiles_4_CV32E40P
-  - build_test_tiles_4_spatz_CV32E40P
-  - test_tiles_4_spatz_CV32E40P
-  - build_test_tiles_4_cluster_CV32E40P
-  - test_tiles_4_cluster_CV32E40P
-  - build_test_tiles_4_spatz+cluster_CV32E40P
-  - test_tiles_4_spatz+cluster_CV32E40P
-  - build_tiles_1_CV32E40P
-  - build_test_tiles_1_spatz_CV32E40P
-  - test_tiles_1_spatz_CV32E40P
-  - build_test_tiles_1_cluster_CV32E40P
-  - test_tiles_1_cluster_CV32E40P
-  - build_test_tiles_1_spatz+cluster_CV32E40P
-  - test_tiles_1_spatz+cluster_CV32E40P
-  - build_tiles_4_CV32E40X
-  - build_test_tiles_4_spatz_CV32E40X
-  - test_tiles_4_spatz_CV32E40X
-  - build_test_tiles_4_cluster_CV32E40X
-  - test_tiles_4_cluster_CV32E40X
-  - build_test_tiles_4_spatz+cluster_CV32E40X
-  - test_tiles_4_spatz+cluster_CV32E40X
-  - build_tiles_1_CV32E40X
-  - build_test_tiles_1_spatz_CV32E40X
-  - test_tiles_1_spatz_CV32E40X
-  - build_test_tiles_1_cluster_CV32E40X
-  - test_tiles_1_cluster_CV32E40X
-  - build_test_tiles_1_spatz+cluster_CV32E40X
-  - test_tiles_1_spatz+cluster_CV32E40X
+  - build_tiles_4_CV32E40PX
+  - build_test_tiles_4_spatz_CV32E40PX
+  - test_tiles_4_spatz_CV32E40PX
+  - build_test_tiles_4_cluster_CV32E40PX
+  - test_tiles_4_cluster_CV32E40PX
+  - build_test_tiles_4_spatz+cluster_CV32E40PX
+  - test_tiles_4_spatz+cluster_CV32E40PX
+  - build_tiles_1_CV32E40PX
+  - build_test_tiles_1_spatz_CV32E40PX
+  - test_tiles_1_spatz_CV32E40PX
+  - build_test_tiles_1_cluster_CV32E40PX
+  - test_tiles_1_cluster_CV32E40PX
+  - build_test_tiles_1_spatz+cluster_CV32E40PX
+  - test_tiles_1_spatz+cluster_CV32E40PX
   - postscript
 
 .gvsoc_venv:
@@ -114,7 +100,7 @@ submdule_update:
 
 gvsoc_tiles_4:
   extends: .gvsoc
-  stage: build_tiles_4_CV32E40P
+  stage: build_tiles_4_CV32E40PX
   variables:
     tiles: 4
   artifacts:
@@ -124,7 +110,7 @@ gvsoc_tiles_4:
 
 gvsoc_tiles_1:
   extends: .gvsoc
-  stage: build_tiles_1_CV32E40P
+  stage: build_tiles_1_CV32E40PX
   variables:
     tiles: 1
   artifacts:
@@ -141,43 +127,23 @@ gvsoc_tiles_1:
   artifacts:
     paths: [ "$MAGIA/work", "$MAGIA/sim/work", "$MAGIA/sim/modelsim.ini", "$MAGIA/scripts/sim_ret_errors.sh", "$MAGIA/scripts/compile.tcl", "$MAGIA/Makefile", "$MAGIA/hw/mesh/magia_pkg.sv", "$MAGIA/hw/tile/magia_tile_pkg.sv" ]
 
-magia_tiles_4_CV32E40P:
+magia_tiles_4_CV32E40PX:
   extends: .MAGIA
-  stage: build_tiles_4_CV32E40P
+  stage: build_tiles_4_CV32E40PX
   variables:
     tiles: 4
     target_platform: magia
-    control_core: CV32E40P
+    control_core: CV32E40PX
   dependencies:
     - clone_magia
 
-magia_tiles_1_CV32E40P:
+magia_tiles_1_CV32E40PX:
   extends: .MAGIA
-  stage: build_tiles_1_CV32E40P
+  stage: build_tiles_1_CV32E40PX
   variables:
     tiles: 1
     target_platform: magia
-    control_core: CV32E40P
-  dependencies:
-    - clone_magia
-
-magia_tiles_4_CV32E40X:
-  extends: .MAGIA
-  stage: build_tiles_4_CV32E40X
-  variables:
-    tiles: 4
-    target_platform: magia
-    control_core: CV32E40X
-  dependencies:
-    - clone_magia
-
-magia_tiles_1_CV32E40X:
-  extends: .MAGIA
-  stage: build_tiles_1_CV32E40X
-  variables:
-    tiles: 1
-    target_platform: magia
-    control_core: CV32E40X
+    control_core: CV32E40PX
   dependencies:
     - clone_magia
 
@@ -188,159 +154,81 @@ magia_tiles_1_CV32E40X:
   artifacts:
     paths: [ "build", "targets/${target_platform}/include/addr_map/tile_addr_map.h" ]
 
-build_test_magia_tiles_4_spatz_CV32E40P:
+build_test_magia_tiles_4_spatz_CV32E40PX:
   extends: .build
-  stage: build_test_tiles_4_spatz_CV32E40P
+  stage: build_test_tiles_4_spatz_CV32E40PX
   variables:
     tiles: 4
     target_platform: magia
-    compiler: GCC_MULTILIB
+    compiler: LLVM
     spatz: 1
     pulp_cores: 0
-    control_core: CV32E40P
+    control_core: CV32E40PX
   dependencies:
     - submdule_update
 
-build_test_magia_tiles_1_spatz_CV32E40P:
+build_test_magia_tiles_1_spatz_CV32E40PX:
   extends: .build
-  stage: build_test_tiles_1_spatz_CV32E40P
+  stage: build_test_tiles_1_spatz_CV32E40PX
   variables:
     tiles: 1
     target_platform: magia
-    compiler: GCC_MULTILIB
+    compiler: LLVM
     spatz: 1
     pulp_cores: 0
-    control_core: CV32E40P
+    control_core: CV32E40PX
   dependencies:
     - submdule_update
 
-build_test_magia_tiles_4_cluster_CV32E40P:
+build_test_magia_tiles_4_cluster_CV32E40PX:
   extends: .build
-  stage: build_test_tiles_4_cluster_CV32E40P
+  stage: build_test_tiles_4_cluster_CV32E40PX
   variables:
     tiles: 4
     target_platform: magia
-    compiler: GCC_MULTILIB
+    compiler: LLVM
     spatz: 0
     pulp_cores: 8
-    control_core: CV32E40P
+    control_core: CV32E40PX
   dependencies:
     - submdule_update
 
-build_test_magia_tiles_1_cluster_CV32E40P:
+build_test_magia_tiles_1_cluster_CV32E40PX:
   extends: .build
-  stage: build_test_tiles_1_cluster_CV32E40P
+  stage: build_test_tiles_1_cluster_CV32E40PX
   variables:
     tiles: 1
     target_platform: magia
-    compiler: GCC_MULTILIB
+    compiler: LLVM
     spatz: 0
     pulp_cores: 8
-    control_core: CV32E40P
+    control_core: CV32E40PX
   dependencies:
     - submdule_update
 
-build_test_magia_tiles_4_spatz+cluster_CV32E40P:
+build_test_magia_tiles_4_spatz+cluster_CV32E40PX:
   extends: .build
-  stage: build_test_tiles_4_spatz+cluster_CV32E40P
+  stage: build_test_tiles_4_spatz+cluster_CV32E40PX
   variables:
     tiles: 4
     target_platform: magia
-    compiler: GCC_MULTILIB
+    compiler: LLVM
     spatz: 1
     pulp_cores: 8
-    control_core: CV32E40P
+    control_core: CV32E40PX
   dependencies:
     - submdule_update
 
-build_test_magia_tiles_1_spatz+cluster_CV32E40P:
+build_test_magia_tiles_1_spatz+cluster_CV32E40PX:
   extends: .build
-  stage: build_test_tiles_1_spatz+cluster_CV32E40P
+  stage: build_test_tiles_1_spatz+cluster_CV32E40PX
   variables:
     tiles: 1
     target_platform: magia
-    compiler: GCC_MULTILIB
+    compiler: LLVM
     spatz: 1
     pulp_cores: 8
-    control_core: CV32E40P
-  dependencies:
-    - submdule_update
-
-build_test_magia_tiles_4_spatz_CV32E40X:
-  extends: .build
-  stage: build_test_tiles_4_spatz_CV32E40X
-  variables:
-    tiles: 4
-    target_platform: magia
-    compiler: GCC_MULTILIB
-    spatz: 1
-    pulp_cores: 0
-    control_core: CV32E40X
-  dependencies:
-    - submdule_update
-
-build_test_magia_tiles_1_spatz_CV32E40X:
-  extends: .build
-  stage: build_test_tiles_1_spatz_CV32E40X
-  variables:
-    tiles: 1
-    target_platform: magia
-    compiler: GCC_MULTILIB
-    spatz: 1
-    pulp_cores: 0
-    control_core: CV32E40X
-  dependencies:
-    - submdule_update
-
-build_test_magia_tiles_4_cluster_CV32E40X:
-  extends: .build
-  stage: build_test_tiles_4_cluster_CV32E40X
-  variables:
-    tiles: 4
-    target_platform: magia
-    compiler: GCC_MULTILIB
-    spatz: 0
-    pulp_cores: 8
-    control_core: CV32E40X
-  dependencies:
-    - submdule_update
-
-build_test_magia_tiles_1_cluster_CV32E40X:
-  extends: .build
-  stage: build_test_tiles_1_cluster_CV32E40X
-  variables:
-    tiles: 1
-    target_platform: magia
-    compiler: GCC_MULTILIB
-    spatz: 0
-    pulp_cores: 8
-    control_core: CV32E40X
-  dependencies:
-    - submdule_update
-
-build_test_magia_tiles_4_spatz+cluster_CV32E40X:
-  extends: .build
-  stage: build_test_tiles_4_spatz+cluster_CV32E40X
-  variables:
-    tiles: 4
-    target_platform: magia
-    compiler: GCC_MULTILIB
-    spatz: 1
-    pulp_cores: 8
-    control_core: CV32E40X
-  dependencies:
-    - submdule_update
-
-build_test_magia_tiles_1_spatz+cluster_CV32E40X:
-  extends: .build
-  stage: build_test_tiles_1_spatz+cluster_CV32E40X
-  variables:
-    tiles: 1
-    target_platform: magia
-    compiler: GCC_MULTILIB
-    spatz: 1
-    pulp_cores: 8
-    control_core: CV32E40X
+    control_core: CV32E40PX
   dependencies:
     - submdule_update
 
@@ -360,13 +248,13 @@ build_test_magia_tiles_1_spatz+cluster_CV32E40X:
     paths: [ "*.log" ]
     expire_in: 2 weeks
 
-magia_tiles_4_rtl_sim_spatz_CV32E40P:
+magia_tiles_4_rtl_sim_spatz_CV32E40PX:
   extends: [.sim]
-  stage: test_tiles_4_spatz_CV32E40P
+  stage: test_tiles_4_spatz_CV32E40PX
   variables:
     platform: rtl
     tiles: 4
-    control_core: CV32E40P
+    control_core: CV32E40PX
   parallel:
     matrix:
       - TESTS: 
@@ -386,17 +274,17 @@ magia_tiles_4_rtl_sim_spatz_CV32E40P:
         - "test_mm_is_mgc test_conv_im2col_partial"
   dependencies:
     - clone_magia
-    - magia_tiles_4_CV32E40P
-    - build_test_magia_tiles_4_spatz_CV32E40P
+    - magia_tiles_4_CV32E40PX
+    - build_test_magia_tiles_4_spatz_CV32E40PX
 
 
-magia_tiles_4_gvsoc_sim_spatz_CV32E40P:
+magia_tiles_4_gvsoc_sim_spatz_CV32E40PX:
   extends: [.sim_gvsoc]
-  stage: test_tiles_4_spatz_CV32E40P
+  stage: test_tiles_4_spatz_CV32E40PX
   variables:
     platform: gvsoc
     tiles: 4
-    control_core: CV32E40P
+    control_core: CV32E40PX
   parallel:
     matrix:
       - TESTS: 
@@ -420,18 +308,18 @@ magia_tiles_4_gvsoc_sim_spatz_CV32E40P:
         #- "test_gqa_pipeopt4_rope" - Removed because GVSOC currently has a iDMA/interconnect failure
   dependencies:
     - clone_magia
-    - magia_tiles_4_CV32E40P
+    - magia_tiles_4_CV32E40PX
     - clone_gvsoc
     - gvsoc_tiles_4
-    - build_test_magia_tiles_4_spatz_CV32E40P
+    - build_test_magia_tiles_4_spatz_CV32E40PX
 
-magia_tiles_1_rtl_sim_spatz_CV32E40P:
+magia_tiles_1_rtl_sim_spatz_CV32E40PX:
   extends: [.sim]
-  stage: test_tiles_1_spatz_CV32E40P
+  stage: test_tiles_1_spatz_CV32E40PX
   variables:
     platform: rtl
     tiles: 1
-    control_core: CV32E40P
+    control_core: CV32E40PX
   parallel:
     matrix:
       - TESTS: 
@@ -444,17 +332,17 @@ magia_tiles_1_rtl_sim_spatz_CV32E40P:
         - "onnx_swiglu" 
   dependencies:
     - clone_magia
-    - magia_tiles_1_CV32E40P
-    - build_test_magia_tiles_1_spatz_CV32E40P
+    - magia_tiles_1_CV32E40PX
+    - build_test_magia_tiles_1_spatz_CV32E40PX
 
 
-magia_tiles_1_gvsoc_sim_spatz_CV32E40P:
+magia_tiles_1_gvsoc_sim_spatz_CV32E40PX:
   extends: [.sim_gvsoc]
-  stage: test_tiles_1_spatz_CV32E40P
+  stage: test_tiles_1_spatz_CV32E40PX
   variables:
     platform: gvsoc
     tiles: 1
-    control_core: CV32E40P
+    control_core: CV32E40PX
   parallel:
     matrix:
       - TESTS: 
@@ -467,246 +355,150 @@ magia_tiles_1_gvsoc_sim_spatz_CV32E40P:
         - "onnx_swiglu" 
   dependencies:
     - clone_magia
-    - magia_tiles_1_CV32E40P
+    - magia_tiles_1_CV32E40PX
     - clone_gvsoc
     - gvsoc_tiles_1
-    - build_test_magia_tiles_1_spatz_CV32E40P
+    - build_test_magia_tiles_1_spatz_CV32E40PX
 
-magia_tiles_4_rtl_sim_cluster_CV32E40P:
+magia_tiles_4_rtl_sim_cluster_CV32E40PX:
   extends: [.sim]
-  stage: test_tiles_4_cluster_CV32E40P
+  stage: test_tiles_4_cluster_CV32E40PX
   variables:
     platform: rtl
     tiles: 4
-    control_core: CV32E40P
+    control_core: CV32E40PX
   parallel:
     matrix:
       - TESTS: 
         - "hello_pulp_2 multi_task"
   dependencies:
     - clone_magia
-    - magia_tiles_4_CV32E40P
-    - build_test_magia_tiles_4_cluster_CV32E40P
+    - magia_tiles_4_CV32E40PX
+    - build_test_magia_tiles_4_cluster_CV32E40PX
 
 
-magia_tiles_4_gvsoc_sim_cluster_CV32E40P:
+magia_tiles_4_gvsoc_sim_cluster_CV32E40PX:
   extends: [.sim_gvsoc]
-  stage: test_tiles_4_cluster_CV32E40P
+  stage: test_tiles_4_cluster_CV32E40PX
   variables:
     platform: gvsoc
     tiles: 4
-    control_core: CV32E40P
+    control_core: CV32E40PX
   parallel:
     matrix:
       - TESTS: 
         - "hello_pulp_2 multi_task"
   dependencies:
     - clone_magia
-    - magia_tiles_4_CV32E40P
+    - magia_tiles_4_CV32E40PX
     - clone_gvsoc
     - gvsoc_tiles_4
-    - build_test_magia_tiles_4_cluster_CV32E40P
+    - build_test_magia_tiles_4_cluster_CV32E40PX
 
 
-magia_tiles_1_rtl_sim_cluster_CV32E40P:
+magia_tiles_1_rtl_sim_cluster_CV32E40PX:
   extends: [.sim]
-  stage: test_tiles_1_cluster_CV32E40P
+  stage: test_tiles_1_cluster_CV32E40PX
   variables:
     platform: rtl
     tiles: 1
-    control_core: CV32E40P
+    control_core: CV32E40PX
   parallel:
     matrix:
       - TESTS: 
         - "hello_pulp_2 multi_task"
   dependencies:
     - clone_magia
-    - magia_tiles_1_CV32E40P
-    - build_test_magia_tiles_1_cluster_CV32E40P
+    - magia_tiles_1_CV32E40PX
+    - build_test_magia_tiles_1_cluster_CV32E40PX
 
 
 magia_tiles_1_gvsoc_sim_cluster_CV32E40P:
   extends: [.sim_gvsoc]
-  stage: test_tiles_1_cluster_CV32E40P
+  stage: test_tiles_1_cluster_CV32E40PX
   variables:
     platform: gvsoc
     tiles: 1
-    control_core: CV32E40P
+    control_core: CV32E40PX
   parallel:
     matrix:
       - TESTS: 
         - "hello_pulp_2 multi_task"
   dependencies:
     - clone_magia
-    - magia_tiles_1_CV32E40P
+    - magia_tiles_1_CV32E40PX
     - clone_gvsoc
     - gvsoc_tiles_1
-    - build_test_magia_tiles_1_cluster_CV32E40P
+    - build_test_magia_tiles_1_cluster_CV32E40PX
 
-magia_tiles_4_rtl_sim_spatz+cluster_CV32E40P:
+magia_tiles_4_rtl_sim_spatz+cluster_CV32E40PX:
   extends: [.sim]
-  stage: test_tiles_4_spatz+cluster_CV32E40P
+  stage: test_tiles_4_spatz+cluster_CV32E40PX
   variables:
     platform: rtl
     tiles: 4
-    control_core: CV32E40P
+    control_core: CV32E40PX
   parallel:
     matrix:
       - TESTS: 
         - "hello_spatz_pulp_2 multi_task"
   dependencies:
     - clone_magia
-    - magia_tiles_4_CV32E40P
-    - build_test_magia_tiles_4_spatz+cluster_CV32E40P
+    - magia_tiles_4_CV32E40PX
+    - build_test_magia_tiles_4_spatz+cluster_CV32E40PX
 
 
-magia_tiles_4_gvsoc_sim_spatz+cluster_CV32E40P:
+magia_tiles_4_gvsoc_sim_spatz+cluster_CV32E40PX:
   extends: [.sim_gvsoc]
-  stage: test_tiles_4_spatz+cluster_CV32E40P
+  stage: test_tiles_4_spatz+cluster_CV32E40PX
   variables:
     platform: gvsoc
     tiles: 4
-    control_core: CV32E40P
+    control_core: CV32E40PX
   parallel:
     matrix:
       - TESTS: 
         - "hello_spatz_pulp_2 multi_task"
   dependencies:
     - clone_magia
-    - magia_tiles_4_CV32E40P
+    - magia_tiles_4_CV32E40PX
     - clone_gvsoc
     - gvsoc_tiles_4
-    - build_test_magia_tiles_4_spatz+cluster_CV32E40P
+    - build_test_magia_tiles_4_spatz+cluster_CV32E40PX
 
 
-magia_tiles_1_rtl_sim_spatz+cluster_CV32E40P:
+magia_tiles_1_rtl_sim_spatz+cluster_CV32E40PX:
   extends: [.sim]
-  stage: test_tiles_1_spatz+cluster_CV32E40P
+  stage: test_tiles_1_spatz+cluster_CV32E40PX
   variables:
     platform: rtl
     tiles: 1
-    control_core: CV32E40P
+    control_core: CV32E40PX
   parallel:
     matrix:
       - TESTS: 
         - "hello_spatz_pulp_2 multi_task"
   dependencies:
     - clone_magia
-    - magia_tiles_1_CV32E40P
-    - build_test_magia_tiles_1_spatz+cluster_CV32E40P
+    - magia_tiles_1_CV32E40PX
+    - build_test_magia_tiles_1_spatz+cluster_CV32E40PX
 
 
-magia_tiles_1_gvsoc_sim_spatz+cluster_CV32E40P:
+magia_tiles_1_gvsoc_sim_spatz+cluster_CV32E40PX:
   extends: [.sim_gvsoc]
-  stage: test_tiles_1_spatz+cluster_CV32E40P
+  stage: test_tiles_1_spatz+cluster_CV32E40PX
   variables:
     platform: gvsoc
     tiles: 1
-    control_core: CV32E40P
+    control_core: CV32E40PX
   parallel:
     matrix:
       - TESTS: 
         - "hello_spatz_pulp_2 multi_task"
   dependencies:
     - clone_magia
-    - magia_tiles_1_CV32E40P
+    - magia_tiles_1_CV32E40PX
     - clone_gvsoc
     - gvsoc_tiles_1
-    - build_test_magia_tiles_1_spatz+cluster_CV32E40P
-
-magia_tiles_4_rtl_sim_spatz_CV32E40X:
-  extends: [.sim]
-  stage: test_tiles_4_spatz_CV32E40X
-  variables:
-    platform: rtl
-    tiles: 4
-    control_core: CV32E40X
-  parallel:
-    matrix:
-      - TESTS: 
-        - "test_helloworld test_cemm_global test_mm_os_mglib onnx_add"
-  dependencies:
-    - clone_magia
-    - magia_tiles_4_CV32E40X
-    - build_test_magia_tiles_4_spatz_CV32E40X
-
-magia_tiles_1_rtl_sim_spatz_CV32E40X:
-  extends: [.sim]
-  stage: test_tiles_1_spatz_CV32E40X
-  variables:
-    platform: rtl
-    tiles: 1
-    control_core: CV32E40X
-  parallel:
-    matrix:
-      - TESTS: 
-        - "test_helloworld test_cemm_global test_mm_os_mglib onnx_add"
-  dependencies:
-    - clone_magia
-    - magia_tiles_1_CV32E40X
-    - build_test_magia_tiles_1_spatz_CV32E40X
-
-magia_tiles_4_rtl_sim_cluster_CV32E40X:
-  extends: [.sim]
-  stage: test_tiles_4_cluster_CV32E40X
-  variables:
-    platform: rtl
-    tiles: 4
-    control_core: CV32E40X
-  parallel:
-    matrix:
-      - TESTS: 
-        - "hello_pulp_2 multi_task"
-  dependencies:
-    - clone_magia
-    - magia_tiles_4_CV32E40X
-    - build_test_magia_tiles_4_cluster_CV32E40X
-
-magia_tiles_1_rtl_sim_cluster_CV32E40X:
-  extends: [.sim]
-  stage: test_tiles_1_cluster_CV32E40X
-  variables:
-    platform: rtl
-    tiles: 1
-    control_core: CV32E40X
-  parallel:
-    matrix:
-      - TESTS: 
-        - "hello_pulp_2 multi_task"
-  dependencies:
-    - clone_magia
-    - magia_tiles_1_CV32E40X
-    - build_test_magia_tiles_1_cluster_CV32E40X
-
-magia_tiles_4_rtl_sim_spatz+cluster_CV32E40X:
-  extends: [.sim]
-  stage: test_tiles_4_spatz+cluster_CV32E40X
-  variables:
-    platform: rtl
-    tiles: 4
-    control_core: CV32E40X
-  parallel:
-    matrix:
-      - TESTS: 
-        - "hello_spatz_pulp_2 multi_task"
-  dependencies:
-    - clone_magia
-    - magia_tiles_4_CV32E40X
-    - build_test_magia_tiles_4_spatz+cluster_CV32E40X
-
-magia_tiles_1_rtl_sim_spatz+cluster_CV32E40X:
-  extends: [.sim]
-  stage: test_tiles_1_spatz+cluster_CV32E40X
-  variables:
-    platform: rtl
-    tiles: 1
-    control_core: CV32E40X
-  parallel:
-    matrix:
-      - TESTS: 
-        - "hello_spatz_pulp_2 multi_task"
-  dependencies:
-    - clone_magia
-    - magia_tiles_1_CV32E40X
-    - build_test_magia_tiles_1_spatz+cluster_CV32E40X
+    - build_test_magia_tiles_1_spatz+cluster_CV32E40PX
 

@@ -13,8 +13,6 @@ Magia and Magia-SDK are developed by the University of Bologna and Chips-IT as p
 ### 1. Install the prerequisites
 
 - Python 3.12 with `uv` (or `pyenv`, see [Setup](docs/setup.md#python-environment)).
-- A RISC-V GCC with the CORE-V extensions, `riscv64-unknown-elf-gcc`, on your `PATH`
-  ([build one](https://github.com/FrancescoConti/corev-gnu-toolchain) if needed).
 - `cmake` >= 3.13, and GCC/G++ >= 11.2 to build GVSoC.
 - For RTL simulation only: a [MAGIA](https://github.com/pulp-platform/MAGIA/tree/main) checkout,
   `rustc` >= 1.85, and Verilator >= 5.046 (or QuestaSim).
@@ -23,11 +21,11 @@ Then, from the SDK root:
 
 ```sh
 make gvsoc_uv && source gvsoc_venv/bin/activate   # Python environment
-make llvm                                         # clang toolchain for the Spatz tasks (into cv32-toolchain/)
+make llvm                                         # clang toolchain for all the cores (into cv32-toolchain/)
 ```
 
-`make llvm` builds LLVM from source and takes a while. If you already have a Spatz-capable LLVM, skip
-it and `export LLVM_INSTALL_DIR=<its install dir>` instead (see [Setup](docs/setup.md#llvm--clang)).
+`make llvm` builds LLVM, compiler-rt and picolibc from source and takes a while. To use GCC for the
+cores instead, see [Setup](docs/setup.md#compilers).
 
 Activate the environment (`source gvsoc_venv/bin/activate`) in every new shell.
 
@@ -57,8 +55,8 @@ For QuestaSim, use `platform=rtl` instead of `platform=verilator`.
 - Use the same `tiles` (and `pulp_cores`) for `make gvsoc` / `make MAGIA`, `make build` and `make run`:
   changing them means rebuilding, see [what must be rebuilt](docs/usage.md#what-must-be-rebuilt).
 - `make build test=<name>` builds a single test; the binaries are in `build/bin/`.
-- The default toolchain is GCC for the cores and clang for Spatz (`compiler=GCC_MULTILIB`);
-  `compiler=LLVM` uses clang for everything (see [Setup](docs/setup.md#compilers)).
+- The default toolchain is clang for everything (`compiler=LLVM`, built by `make llvm`);
+  `compiler=GCC_MULTILIB` uses GCC for the cores and clang for Spatz (see [Setup](docs/setup.md#compilers)).
 
 ## Documentation
 
