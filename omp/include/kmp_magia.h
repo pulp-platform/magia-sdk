@@ -19,3 +19,9 @@ int omp_get_num_threads(void);
 
 // Mesh-wide barrier (FractalSync). No-op with a single tile.
 void omp_magia_barrier(void);
+
+// Wait until the iDMA job `job_id` (as returned by idma_memcpy_1d/2d, hal
+// idma.h) of direction `dir` (0 = L2 -> L1, 1 = L1 -> L2) has completed.
+// Jobs of one direction complete in issue order: waiting on the last one
+// waits for all of them.
+void omp_magia_idma_wait(uint32_t dir, uint32_t job_id);

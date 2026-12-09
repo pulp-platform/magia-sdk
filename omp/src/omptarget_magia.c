@@ -38,6 +38,7 @@
 #include "tile.h" // magia-sdk: get_hartid, perf_init, perf_get_cycles, printf
 #include "fsync.h"
 #include "eventunit.h"
+#include "idma.h"
 #include "common/ringbuf.h"
 #include "sw_mailbox.h"
 #include "offload_layout.h"
@@ -122,6 +123,9 @@ int main(void) // every tile runs main
     // FractalSync + event unit for the mesh-wide barriers (every tile)
     fsync_init();
     eu_init(); // fsync event is enabled/disabled per-wait by eu_fsync_wait()
+    // iDMA of the tile, for kernels that move data L2 <-> L1 (e.g. axpy_dma).
+    // Its completion events are enabled per-wait as well (mg_idma_wait()).
+    idma_init();
 
     if (id == 0) {
         perf_init();

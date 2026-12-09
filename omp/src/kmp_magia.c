@@ -28,6 +28,7 @@
 #include "tile.h" // magia-sdk: get_hartid, NUM_HARTS, printf
 #include "fsync.h"
 #include "eventunit.h"
+#include "mg_idma.h" // mg_idma_wait (omp_magia_idma_wait)
 #include "kmp_magia.h"
 
 typedef int32_t kmp_int32;
@@ -60,6 +61,14 @@ void omp_magia_barrier(void)
     fsync_sync_global();
     eu_fsync_wait(WFE);
 #endif
+}
+
+// Out of line on purpose: mg_idma.h (event unit, printf) cannot be compiled by
+// the HERO clang, where unqualified pointers are host pointers.
+void omp_magia_idma_wait(uint32_t dir, uint32_t job_id)
+{
+    mg_event_t ev = {(int32_t)job_id, 0};
+    mg_idma_wait((uint8_t)dir, WFE, &ev); // DONE_ID check + WFE on the iDMA event
 }
 
 // One case per number of arguments (0..12): in C a function cannot be called

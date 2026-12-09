@@ -31,6 +31,8 @@ target_include_directories(omptarget PUBLIC include)
 # so libgcc is only a safety net for helpers the compiler may still call, e.g.
 # 64-bit division (__udivdi3) or double arithmetic.
 target_include_directories(omptarget PRIVATE $<TARGET_PROPERTY:hal,INTERFACE_INCLUDE_DIRECTORIES>)
+# mglib headers: mg_idma_wait() (static inline) for omp_magia_idma_wait() in kmp_magia.c
+target_include_directories(omptarget PRIVATE $<TARGET_PROPERTY:mglib,INTERFACE_INCLUDE_DIRECTORIES>)
 target_link_libraries(omptarget INTERFACE hal gcc)
 
 if(OMP_SELF_TEST)
