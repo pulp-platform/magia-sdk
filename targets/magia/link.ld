@@ -58,42 +58,14 @@ ASSERT(_min_stack <= _stack_len, "Configured stacks exceed stack memory");
 
 PHDRS
 {
-    bulk PT_LOAD;
     text PT_LOAD;
     data PT_LOAD;
     l2ext PT_LOAD;
+    bulk PT_LOAD;
 }
 
 SECTIONS
 {
-    /* Read-only bulk payload, loaded from the ELF. */
-    .l2_bulk : {
-        . = ALIGN(4);
-        _l2_bulk_start = .;
-        KEEP(*(.l2_bulk))
-        KEEP(*(.l2_bulk.*))
-        _l2_bulk_end = .;
-    } > l2_bulk :bulk
-
-    /* MAPS application state must remain in the directly addressed application-data
-     * window.  Consume its named subsection before the generic network arena below. */
-    .l2_arena (NOLOAD) : {
-        . = ALIGN(4);
-        _l2_arena_start = .;
-        *(.l2_arena.maps_application)
-        _l2_arena_end = .;
-    } > dataram :data
-
-    /* Large model scratch payload, NOLOAD so it never enters the ELF. Nothing zeroes
-     * it, so anything placed here must be written before it is read. */
-    .l2_model_arena (NOLOAD) : {
-        . = ALIGN(4);
-        _l2_model_arena_start = .;
-        *(.l2_arena)
-        *(.l2_arena.*)
-        _l2_model_arena_end = .;
-    } > l2_bulk
-
     .vectors :
     {
         . = ALIGN(4);
@@ -205,11 +177,41 @@ SECTIONS
         _bss_end = .;
     } > dataram :data
 
+    /* MAPS application state must remain in the directly addressed application-data
+     * window.  Consume its named subsection before the generic network arena below. */
+    .l2_arena (NOLOAD) : {
+        . = ALIGN(4);
+        _l2_arena_start = .;
+        *(.l2_arena.maps_application)
+        _l2_arena_end = .;
+    } > dataram :data
+
     .l2ext : {
         . = ALIGN(64);
         *(.l2ext)
         *(.l2ext.*)
     } > dataram :l2ext
+
+    /* L2 bulk region (below the program image). Listed after the dataram sections:
+     * lld lays out file offsets in script order, so these must not precede .vectors. */
+    /* Read-only bulk payload, loaded from the ELF. */
+    .l2_bulk : {
+        . = ALIGN(4);
+        _l2_bulk_start = .;
+        KEEP(*(.l2_bulk))
+        KEEP(*(.l2_bulk.*))
+        _l2_bulk_end = .;
+    } > l2_bulk :bulk
+
+    /* Large model scratch payload, NOLOAD so it never enters the ELF. Nothing zeroes
+     * it, so anything placed here must be written before it is read. */
+    .l2_model_arena (NOLOAD) : {
+        . = ALIGN(4);
+        _l2_model_arena_start = .;
+        *(.l2_arena)
+        *(.l2_arena.*)
+        _l2_model_arena_end = .;
+    } > l2_bulk
 
     /* Per-tile-aliased scratch (private to each tile, unlike the shared-L2 .bss).
      * Placed above the stack top so the downward-growing stack never reaches it.

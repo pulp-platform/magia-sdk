@@ -23,10 +23,11 @@ TILES="${2:-4}"
 
 ROOT=$(git rev-parse --show-toplevel)
 TEST_DIR="$ROOT/tests/spatz_on_magia/onnx_mobilevit_v2"
-BUILD="$ROOT/build"
+BUILD="${CMAKE_BUILDDIR:-$ROOT/build}"
+GVSOC_DIR="${GVSOC_DIR:-$ROOT/gvsoc}"
 
 export PATH="/home/calind/riscv/bin:$PATH"
-export LLVM_INSTALL_DIR="${LLVM_INSTALL_DIR:-$ROOT/llvm/install}"
+export LLVM_INSTALL_DIR="${LLVM_INSTALL_DIR:-$ROOT/cv32-toolchain}"
 
 echo "=== configuring for MVIT_MAX_LAYERS=$N, tiles=$TILES ==="
 # The cmake -D flag has to be seeded first, but the build itself must go through the
@@ -35,18 +36,16 @@ echo "=== configuring for MVIT_MAX_LAYERS=$N, tiles=$TILES ==="
 # from. Calling cmake alone leaves a stale NUM_HARTS baked into the binary while the
 # simulator runs a different mesh size - the tiles past NUM_HARTS then do nothing.
 cmake -DMVIT_MAX_LAYERS="$N" -S "$ROOT" -B "$BUILD" >/dev/null
-make -C "$ROOT" build spatz=1 tiles="$TILES" test=onnx_mobilevit_v2 2>&1 | tail -1
+make -C "$ROOT" build spatz=1 pulp_cores=0 tiles="$TILES" CMAKE_BUILDDIR="$BUILD" test=onnx_mobilevit_v2 2>&1 | tail -1
 
-grep -q "MESH_X_TILES $TILES" "$ROOT/targets/magia_v3/include/addr_map/tile_config.h" \
+grep -q "MESH_X_TILES $TILES" "$ROOT/targets/magia/include/addr_map/tile_config.h" \
   || { echo "tile_config.h did not pick up tiles=$TILES" >&2; exit 1; }
 
 echo "=== running ==="
-OUT=$(PATH="$ROOT/gvsoc_venv/bin:$PATH" "$ROOT/gvsoc/install/bin/gvrun" \
-        --target magia_v3 --work-dir "$ROOT/gvsoc_work" \
+OUT=$(PATH="$ROOT/gvsoc_venv/bin:$PATH" "$GVSOC_DIR/install/bin/gvrun" \
+        --target "magia_v4:n_tiles_x=$TILES,n_tiles_y=$TILES,nb_pulp_cores=0" --work-dir "$ROOT/gvsoc_work" \
         --param binary="$BUILD/bin/onnx_mobilevit_v2" --trace-level=trace run \
-        --attr magia_v3/n_tiles_x="$TILES" --attr magia_v3/n_tiles_y="$TILES" \
-        --attr magia_v3/nb_pulp_cores=8 \
-        --attr magia_v3/spatz_romfile="$BUILD/bin/bootrom/spatz_init.bin" \
+        --attr magia_v4/spatz_romfile="$BUILD/bin/bootrom/spatz_init.bin" \
         --trace=kill-module 2>&1)
 
 echo "$OUT" | grep -E "stopped after|head:|tail:" || { echo "$OUT" | tail -20; exit 1; }
