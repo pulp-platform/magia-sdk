@@ -7,7 +7,7 @@
 | [Verilator](verilator.md) | Building and running the Verilator model: model paths, options, outputs, pass/fail, hung runs. |
 | [Writing tests](writing-tests.md) | The test folders and how to add a test. |
 | [Spatz](spatz.md) | Offloading to Spatz: the CMake flow and the RTL hazards to avoid. |
-| [Programming models](programming-models.md) | mglib and mgc. |
+| [Programming models](programming-models.md) | mglib, mgc and the software (AMO) barriers. |
 | [Profiling](profiling.md) | Cycle counters and GVSoC Perfetto traces. |
 | [Deployment](deployment.md) | Deploying a neural network with Deeploy. |
 | [Contributing](contributing.md) | Repository layout, code style, GVSoC regression, CI. |

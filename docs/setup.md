@@ -75,12 +75,13 @@ The MAGIA RTL (`platform=rtl` and `platform=verilator`) is built with CV32E40PX 
 
 The build defines a C macro named after the control core (`-DCV32E40P`, `-DCV32E40PX` or
 `-DCV32E40X`); test for it with `defined(...)`. CV32E40P and CV32E40PX share the CORE-V `xcv*`
-extensions (e.g. `cv.elw` for the Event Unit); the atomic operations (`amo_utils.h` and the `amo*`
-tests) are only enabled with CV32E40PX and CV32E40X.
+extensions (e.g. `cv.elw` for the Event Unit); the atomic operations (`amo_utils.h`, the software
+barriers of `barrier_utils.h`, and the `amo*` and `soft_barrier` tests) are only enabled with
+CV32E40PX and CV32E40X.
 
 The PULP cluster is compiled for CV32E40PX cores, independently of `control_core`, with the ISA
 `rv32imc_xcv*_zfinx_zhinxmin` (`PULP_XTEN` in `cmake/pulp_config.cmake`). The cluster cores do not
-support atomic operations: do not use `amo_utils.h` in cluster tasks.
+support atomic operations: do not use `amo_utils.h` or `barrier_utils.h` in cluster tasks.
 
 ## Other tools
 
