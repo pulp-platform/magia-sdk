@@ -35,3 +35,6 @@ tests/magia/mesh/gemm/*/include/*
 # Editor
 .vscode/
 llvm/
+
+# Python
+__pycache__/
