@@ -32,7 +32,7 @@
 #ifndef AMO_UTILS_H
 #define AMO_UTILS_H
 
-#include "magia_tile_utils.h"
+#include "magia_utils.h"
 
 /** @brief Queue node used by the MCS-style lock amo_lock() / amo_unlock(). */
 typedef struct node {
@@ -49,7 +49,7 @@ typedef struct node {
  * @param[in] immediate  Value to add.
  * @return The old value at @p addr (before adding @p immediate).
  */
-int amo_add_immediate(uint32_t addr, uint32_t immediate)
+static inline uint32_t amo_add_immediate(uint32_t addr, uint32_t immediate)
 {
     int old;
     asm volatile("amoadd.w %0, %2, (%1)" : "=r"(old) : "r"(addr), "r"(immediate) : "memory");
@@ -59,15 +59,14 @@ int amo_add_immediate(uint32_t addr, uint32_t immediate)
 /**
  * @brief Atomically increase the value stored in @p addr by 1.
  *
- * Issues `amoadd.w` with an increment of 1; the previous memory value is discarded.
+ * Issues `amoadd.w` with an increment of 1.
  *
  * @param[in] addr  Address of the 32-bit word to increment.
+ * @return Previous memory value.
  */
-inline void amo_increment(volatile uint32_t addr)
+static inline uint32_t amo_increment(uint32_t addr)
 {
-    asm volatile("addi t0, %0, 0" ::"r"(addr));
-    asm volatile("li t1, 1" ::: "t1");
-    asm volatile("amoadd.w t2, t1, (t0)" ::: "t2", "t1", "t0");
+    return amo_add_immediate(addr, 1);
 }
 
 /**
@@ -89,7 +88,7 @@ inline void amo_increment(volatile uint32_t addr)
  *                    ::lock_node that called this function on the lock.
  * @param[in] mynode  L1 address of the ::lock_node that wants to claim the lock.
  */
-void amo_lock(volatile uint32_t tail, volatile uint32_t mynode)
+static inline void amo_lock(volatile uint32_t tail, volatile uint32_t mynode)
 {
     ((volatile lock_node *)(mynode))->next = NULL;
     uint32_t prev_node;
@@ -118,7 +117,7 @@ void amo_lock(volatile uint32_t tail, volatile uint32_t mynode)
  * @param[in] tail    Same tail pointer address passed to amo_lock().
  * @param[in] mynode  Same ::lock_node address passed to amo_lock().
  */
-void amo_unlock(volatile uint32_t tail, volatile uint32_t mynode)
+static inline void amo_unlock(volatile uint32_t tail, volatile uint32_t mynode)
 {
     volatile uint32_t curr_tail;
     volatile uint32_t retval = 0;
@@ -153,7 +152,7 @@ void amo_unlock(volatile uint32_t tail, volatile uint32_t mynode)
  *
  * @param[in] tail  Address of the 32-bit lock word (0 = free, non-zero = taken).
  */
-void amo_lock_naive(volatile uint32_t tail)
+static inline void amo_lock_naive(volatile uint32_t tail)
 {
     volatile uint32_t retval = 1;
     while (retval) {
@@ -172,7 +171,7 @@ void amo_lock_naive(volatile uint32_t tail)
  *
  * @param[in] tail  Address of the 32-bit lock word.
  */
-void amo_unlock_naive(volatile uint32_t tail)
+static inline void amo_unlock_naive(volatile uint32_t tail)
 {
     volatile uint32_t retval = 0;
     asm volatile("addi t0, %0, 0" ::"r"(tail) : "t0");
@@ -181,4 +180,4 @@ void amo_unlock_naive(volatile uint32_t tail)
     asm volatile("amoswap.w t2, t1, (t0)" ::: "t2", "t1", "t0");
 }
 
-#endif // AMO_UTILS_H
+#endif /* AMO_UTILS_H */

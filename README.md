@@ -67,7 +67,7 @@ For QuestaSim, use `platform=rtl` instead of `platform=verilator`.
 | [Verilator](docs/verilator.md) | Building and running the Verilator model: model paths, options, outputs, pass/fail, hung runs. |
 | [Writing tests](docs/writing-tests.md) | The test folders and how to add a test. |
 | [Spatz](docs/spatz.md) | Offloading to Spatz: the CMake flow and the RTL hazards to avoid. |
-| [Programming models](docs/programming-models.md) | mglib and mgc. |
+| [Programming models](docs/programming-models.md) | mglib, mgc and the software (AMO) barriers. |
 | [Profiling](docs/profiling.md) | Cycle counters and GVSoC Perfetto traces. |
 | [Deployment](docs/deployment.md) | Deploying a neural network with Deeploy. |
 | [Contributing](docs/contributing.md) | Repository layout, code style, GVSoC regression, CI. |
