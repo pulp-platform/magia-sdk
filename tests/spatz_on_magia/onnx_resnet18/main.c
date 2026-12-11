@@ -186,6 +186,8 @@ int main(void)
 {
     bool ok = true;
 
+    perf_init(); /* mcycle is inhibited out of reset on CV32E40P */
+
     if (HID == 0)
         printf("\n########## ONNX_RESNET18 (224x224, %d layers) on %d Tiles ##########\n\n",
                RN18_MAX_LAYERS,

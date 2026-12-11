@@ -5,6 +5,7 @@
 #include "tile.h"
 #include "utils/maps_operations.h"
 #include "utils/printf.h"
+#include "utils/performance_utils.h"
 
 #define INPUT_OFFSET 4096u
 #define OUTPUT_OFFSET 4112u
@@ -37,6 +38,8 @@ int main(void)
         1u, 2u, 4u, 8u, 16u, 32u, 64u,
     };
     const uint32_t hartid = get_hartid();
+
+    perf_init(); /* mcycle is inhibited out of reset on CV32E40P */
 
     idma_init();
     fsync_init();

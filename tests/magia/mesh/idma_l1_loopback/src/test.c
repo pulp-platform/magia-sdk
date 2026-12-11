@@ -74,6 +74,7 @@ static uint32_t check_qkv_fragment_unpack(uint32_t source_address,
 
 int main(void)
 {
+    perf_init(); /* mcycle is inhibited out of reset on CV32E40P */
     const uint32_t hartid = get_hartid();
     if (hartid != 0u)
         return 0;

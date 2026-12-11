@@ -146,6 +146,7 @@ static uint32_t run_maps(
 
 int main(void)
 {
+    perf_init(); /* mcycle is inhibited out of reset on CV32E40P */
     const uint32_t hartid = get_hartid();
     if (hartid != SOURCE_TILE)
         return 0;

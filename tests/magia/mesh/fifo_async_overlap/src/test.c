@@ -29,6 +29,7 @@ static tensor_sub_slice_t packed_slice(void)
 
 int main(void)
 {
+    perf_init(); /* mcycle is inhibited out of reset on CV32E40P */
     const uint32_t hartid = get_hartid();
 
     idma_init();

@@ -5,6 +5,7 @@
 #include "tile.h"
 #include "utils/maps_idma.h"
 #include "utils/printf.h"
+#include "utils/performance_utils.h"
 
 static const uint8_t source[16384]
     __attribute__((section(".l2_bulk.maps_transfer"))) = {
@@ -54,6 +55,8 @@ int main(void)
     const uint32_t hartid = get_hartid();
     if (hartid != 0u)
         return 0;
+
+    perf_init(); /* mcycle is inhibited out of reset on CV32E40P */
 
     idma_init();
     eu_init();

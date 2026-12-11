@@ -404,6 +404,7 @@ static uint32_t check_tile1_modes(const fifo_tile_plan_t *plan)
 
 int main(void)
 {
+    perf_init(); /* mcycle is inhibited out of reset on CV32E40P */
     const uint32_t hartid = get_hartid();
 
     idma_init();

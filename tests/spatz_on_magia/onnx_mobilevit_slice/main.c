@@ -18,6 +18,7 @@
 #include "reducesum_fp16_spatz.h"
 #include "relu_fp16_spatz.h"
 #include "softmax_fp16_spatz.h"
+#include "utils/performance_utils.h"
 
 #define HID get_hartid()
 #define QKV_ELEMENTS 16448u
@@ -98,6 +99,8 @@ static void run_token(uint32_t token)
 int main(void)
 {
     uint32_t completion_cycles[MOBILEVIT_SLICE_TOKENS];
+
+    perf_init(); /* mcycle is inhibited out of reset on CV32E40P */
 
     kt_spatz_init((uint32_t)&_spatz_binary_start);
     fsync_init();

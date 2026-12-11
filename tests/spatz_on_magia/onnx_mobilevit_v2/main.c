@@ -219,6 +219,8 @@ int main(void)
 {
     bool ok = true;
 
+    perf_init(); /* mcycle is inhibited out of reset on CV32E40P */
+
     if (HID == 0)
         printf("\n########## ONNX_MOBILEVIT_V2 (256x256, %d layers) on %d Tiles ##########\n\n",
                MVIT_MAX_LAYERS,

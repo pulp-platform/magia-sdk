@@ -260,6 +260,8 @@ int main(void)
     unsigned int cyc_barrier = 0;
     bool ok = true;
 
+    perf_init(); /* mcycle is inhibited out of reset on CV32E40P */
+
     if (HID == 0)
         printf("\n########## ONNX_TINYVIT5M (224x224, %d layers) on %d Tiles ##########\n\n",
                TVIT_MAX_LAYERS,
