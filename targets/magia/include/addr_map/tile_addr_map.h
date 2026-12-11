@@ -207,4 +207,20 @@
 /** @brief Collective opcode register (address; see floo_set_collective_op()). */
 #define COLLECTIVE_OP_OFFSET              (COLLECTIVE_CTRL_BASE + 0x04)
 
+//=======================================================================
+// WIP: Software amo barriers (initialized in runtime atm...)
+//=======================================================================
+
+/** @name Software (AMO) barrier counters, see utils/barrier_utils.h
+ *  Reserved at the top of every tile's L1 (the L1 is the only tile memory other tiles can access;
+ *  the reserved and stack regions are private to each tile). The L1 allocator stops below it
+ *  (L1_TILE_END). Not initialized by the runtime: see barrier_utils.h.
+ *  @{ */
+#define AMO_BARRIER_IDS     (32)                                   ///< Number of barrier ids.
+#define AMO_BARRIER_SLOTS   (AMO_BARRIER_IDS * MAX_SYNC_LVL)       ///< One counter per (id, level).
+#define AMO_BARRIER_SIZE    (2 * AMO_BARRIER_SLOTS * 4)            ///< Forward + wakeup counters, 32-bit each, in bytes.
+#define L1_BARRIER_OFFSET   (L1_SIZE + 1 - AMO_BARRIER_SIZE)       ///< Offset of the counters from a tile's L1 base.
+#define L1_FORWARD_BARRIER  (L1_BASE + L1_BARRIER_OFFSET)          ///< Tile 0's forward counters; add `hartid * L1_TILE_OFFSET` for another tile.
+#define L1_WAKEUP_BARRIER   (L1_FORWARD_BARRIER + AMO_BARRIER_SLOTS * 4) ///< Tile 0's wakeup counters; add `hartid * L1_TILE_OFFSET` for another tile.
+/** @} */
 #endif // _TILE_ADDR_MAP_INCLUDE_GUARD_

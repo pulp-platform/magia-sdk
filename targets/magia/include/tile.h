@@ -20,8 +20,9 @@
  * - utils/performance_utils.h, utils/magia_spatz_utils.h, utils/magia_pulp_utils.h,
  *   utils/alloc.h, utils/typedefs.h, utils/collective_utils.h;
  * - utils/cluster_eu_isa_utils.h, only when PULP_CORE_COUNT != 0 (PULP cluster present);
- * - utils/amo_utils.h, only when CV32E40X == 1.
+ * - utils/amo_utils.h, only with CV32E40X or CV32E40PX (cores with atomics).
  *
+ * utils/barrier_utils.h (software AMO barriers) is not included: include it where needed.
  * utils/attention_utils.h is intentionally not included (its include is commented out).
  */
 

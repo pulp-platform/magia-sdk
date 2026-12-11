@@ -33,6 +33,7 @@
 #define ALLOC_H_
 
 #include "magia_utils.h"
+#include <stdbool.h>
 
 #define ALIGNMENT      (4) ///< Allocation alignment in bytes.
 /**
@@ -43,8 +44,13 @@
 
 /** @brief Base address of the calling tile's L1 memory. */
 #define L1_TILE_BASE   (L1_BASE + (get_hartid() * L1_TILE_OFFSET))
-/** @brief Upper bound (L1_TILE_BASE + L1_SIZE) accepted for allocations in the tile's L1. */
-#define L1_TILE_END    (L1_TILE_BASE + L1_SIZE)
+/**
+ * @brief Upper bound (L1_TILE_BASE + L1_BARRIER_OFFSET) accepted for allocations in the tile's L1.
+ *
+ * The top AMO_BARRIER_SIZE bytes of the L1 hold the software-barrier counters (barrier_utils.h)
+ * and are never allocated.
+ */
+#define L1_TILE_END    (L1_TILE_BASE + L1_BARRIER_OFFSET)
 
 /** @brief Address of the word holding the allocator's current tail (next free address). */
 #define L1_TAIL        (L1_TILE_BASE)

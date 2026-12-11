@@ -272,6 +272,8 @@ magia_tiles_4_rtl_sim_spatz_CV32E40PX:
         - "test_mm_matmul_mglib" 
         - "test_mm_os_mgc test_mm_ws_mgc"
         - "test_mm_is_mgc test_conv_im2col_partial"
+        - "test_amo_lock_global test_amo_lock_row test_amo_lock_column"
+        - "test_amo"
   dependencies:
     - clone_magia
     - magia_tiles_4_CV32E40PX
