@@ -146,10 +146,23 @@ extern int idma_memcpy_3d(uint8_t dir,
 /**
  * @brief Hardware job id of a submitted transfer (the NEXT_ID value read at dispatch).
  *
- * Ids increase monotonically per channel; 0 means "not submitted" (IDMA_MM=0 builds, which have
- * no job ids, always return 0).
+ * Ids increase monotonically per channel; 0 means "not submitted": the job queue was full
+ * (see IDMA_SUBMIT_MAX_OUTSTANDING), or an IDMA_MM=0 build, which has no job ids.
  */
 typedef uint32_t idma_ticket_t;
+
+/**
+ * @brief Transfers idma_submit_1d()/idma_submit_3d() let a channel have outstanding before they
+ *        refuse a new one (returning 0) instead of launching it.
+ *
+ * The iDMA register front-end holds the core on the NEXT_ID read while its job FIFO
+ * (iDMA_JobFifoDepth, 16 in magia_tile_pkg.sv) is full, so the submit functions keep count of the
+ * jobs they launched and stop short of that, so callers can do other work and retry. Transfers
+ * launched by the blocking idma_memcpy_*() calls are not counted.
+ */
+#ifndef IDMA_SUBMIT_MAX_OUTSTANDING
+#define IDMA_SUBMIT_MAX_OUTSTANDING 16
+#endif
 
 /**
  * @brief Submit a 1-dimensional copy without waiting, and return its job id.
@@ -158,7 +171,8 @@ typedef uint32_t idma_ticket_t;
  * queue behind transfers still in flight. Use idma_ticket_is_done() to wait for this transfer
  * specifically. Parameters as for idma_memcpy_1d().
  *
- * @return The job id, or 0 with IDMA_MM=0.
+ * @return The job id; 0 if IDMA_SUBMIT_MAX_OUTSTANDING submitted transfers are still in flight on
+ *         `dir` (nothing is launched: retry later) or with IDMA_MM=0.
  */
 extern idma_ticket_t idma_submit_1d(uint8_t dir, uint32_t axi_addr, uint32_t obi_addr, uint32_t len);
 
@@ -167,7 +181,7 @@ extern idma_ticket_t idma_submit_1d(uint8_t dir, uint32_t axi_addr, uint32_t obi
  *
  * Asynchronous counterpart of idma_memcpy_3d(), with the same parameters.
  *
- * @return The job id, or 0 with IDMA_MM=0.
+ * @return The job id, or 0 as for idma_submit_1d().
  */
 extern idma_ticket_t idma_submit_3d(uint8_t dir,
                                     uint32_t axi_addr,

@@ -250,11 +250,42 @@ int idma32_memcpy_3d(uint8_t dir,
     return 0;
 }
 
+#if IDMA_MM != 0
+/*
+ * Last job id idma32_submit_1d()/idma32_submit_3d() launched on each channel (0: L2->L1,
+ * 1: L1->L2). Per tile: .tile_bss is aliased per tile and zeroed by crt0 on every hart.
+ */
+static uint32_t idma32_last_submitted[2] __attribute__((section(".tile_bss")));
+
+/*
+ * Whether IDMA_SUBMIT_MAX_OUTSTANDING submitted jobs are still in flight on `dir`, in which case
+ * reading NEXT_ID would stall the core until the job FIFO drains. A blocking idma_memcpy_*() launch
+ * in between only makes this undercount (wrap-around arithmetic, ids grow monotonically).
+ */
+static inline int idma32_submit_queue_full(uint8_t dir)
+{
+    const uint32_t done = mmio32(IDMA_DONE_ID_ADDR(dir, 0));
+    return (int32_t)(idma32_last_submitted[dir ? 1 : 0] - done) >= IDMA_SUBMIT_MAX_OUTSTANDING;
+}
+
+/* Launch the configured job without polling, and remember its id. */
+static inline idma_ticket_t idma32_submit_launch(uint8_t dir)
+{
+    const idma_ticket_t ticket = mmio32(IDMA_NEXT_ID_ADDR(dir, 0));
+    if (ticket != 0u)
+        idma32_last_submitted[dir ? 1 : 0] = ticket;
+    return ticket;
+}
+
+#endif
+
 /**
  * @brief Submit a 1-dimensional copy without waiting (driver implementation of idma_submit_1d()).
  *
  * Reading NEXT_ID dispatches the descriptor. idma_mm_start() is not used because it polls for an
- * idle channel when STALLING=1, and this call must stay asynchronous in every configuration.
+ * idle channel when STALLING=1, and this call must stay asynchronous in every configuration. For
+ * the same reason it refuses (returns 0) rather than launch into a full job FIFO, which would hold
+ * the core on the NEXT_ID read.
  */
 idma_ticket_t idma32_submit_1d(uint8_t dir, uint32_t axi_addr, uint32_t obi_addr, uint32_t len)
 {
@@ -265,6 +296,8 @@ idma_ticket_t idma32_submit_1d(uint8_t dir, uint32_t axi_addr, uint32_t obi_addr
     (void)len;
     return 0u;
 #else
+    if (idma32_submit_queue_full(dir))
+        return 0u;
     idma_mm_conf(dir, 0, 0, 0, 0, 0, 0, 3);
     if (dir)
         idma_mm_set_addr_len(dir, axi_addr, obi_addr, len);
@@ -272,7 +305,7 @@ idma_ticket_t idma32_submit_1d(uint8_t dir, uint32_t axi_addr, uint32_t obi_addr
         idma_mm_set_addr_len(dir, obi_addr, axi_addr, len);
     idma_mm_set_std2_rep2(dir, 0, 0, 1);
     idma_mm_set_std3_rep3(dir, 0, 0, 1);
-    return mmio32(IDMA_NEXT_ID_ADDR(dir, 0));
+    return idma32_submit_launch(dir);
 #endif
 }
 
@@ -303,6 +336,8 @@ idma_ticket_t idma32_submit_3d(uint8_t dir,
     (void)reps_3;
     return 0u;
 #else
+    if (idma32_submit_queue_full(dir))
+        return 0u;
     const uint32_t axi_hw_stride_3 =
         reps_2 == 0u ? axi_stride_3 : axi_stride_3 - (reps_2 - 1u) * axi_stride_2;
     const uint32_t obi_hw_stride_3 =
@@ -318,7 +353,7 @@ idma_ticket_t idma32_submit_3d(uint8_t dir,
         idma_mm_set_std2_rep2(dir, obi_stride_2, axi_stride_2, reps_2);
         idma_mm_set_std3_rep3(dir, obi_hw_stride_3, axi_hw_stride_3, reps_3);
     }
-    return mmio32(IDMA_NEXT_ID_ADDR(dir, 0));
+    return idma32_submit_launch(dir);
 #endif
 }
 

@@ -16,6 +16,9 @@
 #define SOURCE_OFFSET 0x00020000u
 #define NUM_TRANSFERS 17u
 #define TRANSFER_BYTES 8192u
+/* Jobs queued on the L1->L2 channel before the FIFO sends, so they find the job
+ * queue full whatever the speed of the iDMA relative to the producer. */
+#define NUM_FILLERS IDMA_SUBMIT_MAX_OUTSTANDING
 
 static tensor_sub_slice_t packed_slice(void)
 {
@@ -61,6 +64,18 @@ int main(void)
         uint32_t next_to_finish = 0u;
         uint32_t saturation_count = 0u;
 
+        /* Fill the job queue: each filler copies the whole source region onto
+         * itself (same bytes, so the payloads are unaffected). They are long
+         * enough to still be queued when the first send has reserved its slot. */
+        const uint32_t source_address = (uint32_t)source;
+        idma_ticket_t fillers[NUM_FILLERS];
+        uint32_t next_filler = 0u;
+        for (uint32_t filler = 0u; filler < NUM_FILLERS; ++filler) {
+            fillers[filler] = idma_submit_1d(1u, source_address, source_address,
+                                             NUM_TRANSFERS * TRANSFER_BYTES);
+            errors += fillers[filler] == 0u;
+        }
+
         for (uint32_t transfer = 0u; transfer < NUM_TRANSFERS; ++transfer) {
             fifo_push_req_t request = {
                 .target_hartid = CONSUMER_HARTID,
@@ -86,8 +101,15 @@ int main(void)
                        !pending[next_to_finish].active)
                     ++next_to_finish;
                 if (next_to_finish == transfer) {
-                    ++errors;
-                    break;
+                    /* No send of ours is in flight: wait for a filler. */
+                    if (next_filler == NUM_FILLERS) {
+                        ++errors;
+                        break;
+                    }
+                    while (!idma_ticket_is_done(1u, fillers[next_filler]))
+                        ;
+                    ++next_filler;
+                    continue;
                 }
                 errors += fifo_push_async_finish(&pending[next_to_finish]) != 0;
                 ++next_to_finish;
