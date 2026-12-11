@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /*
- * Test for the FP16 transpose Spatz kernel in kernels/spatz_fp16/transpose.
+ * Test for the FP16 transpose Spatz kernel in kernels/transpose/fp16/spatz.
  *
  * Several shapes in one run, because which axis the kernel shards - and therefore which
  * of its two transfers is the strided one - depends on the perm and on the two leading

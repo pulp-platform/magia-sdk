@@ -1,6 +1,6 @@
 # Full-mesh reference for the MobileViT nodes 170 through 179 paper slice.
 set(TEST_NAME onnx_mobilevit_slice)
-set(KERNELS_DIR ${CMAKE_SOURCE_DIR}/kernels/spatz_fp16)
+set(KERNELS_DIR ${CMAKE_SOURCE_DIR}/kernels)
 set(SLICE_KERNELS groupnorm conv2dgemm softmax mul reducesum relu add)
 
 if(NOT MOBILEVIT_SLICE_TOKENS)
@@ -11,13 +11,13 @@ set(SLICE_TASK_SOURCES "")
 set(SLICE_KERNEL_SOURCES "")
 set(SLICE_KERNEL_INCLUDES "")
 foreach(K ${SLICE_KERNELS})
-    list(APPEND SLICE_TASK_SOURCES ${KERNELS_DIR}/${K}/spatz_task/${K}_fp16_spatz_task.c)
-    list(APPEND SLICE_KERNEL_SOURCES ${KERNELS_DIR}/${K}/src/${K}_fp16_spatz.c)
-    list(APPEND SLICE_KERNEL_INCLUDES ${KERNELS_DIR}/${K}/include)
+    list(APPEND SLICE_TASK_SOURCES ${KERNELS_DIR}/${K}/fp16/spatz/spatz_task/${K}_fp16_spatz_task.c)
+    list(APPEND SLICE_KERNEL_SOURCES ${KERNELS_DIR}/${K}/fp16/spatz/src/${K}_fp16_spatz.c)
+    list(APPEND SLICE_KERNEL_INCLUDES ${KERNELS_DIR}/${K}/fp16/spatz/include)
 endforeach()
 list(APPEND SLICE_TASK_SOURCES
-    ${KERNELS_DIR}/mul/spatz_task/mul_bcast_fp16_spatz_task.c
-    ${KERNELS_DIR}/add/spatz_task/add_bcast_fp16_spatz_task.c
+    ${KERNELS_DIR}/mul/fp16/spatz/spatz_task/mul_bcast_fp16_spatz_task.c
+    ${KERNELS_DIR}/add/fp16/spatz/spatz_task/add_bcast_fp16_spatz_task.c
 )
 
 add_spatz_task(

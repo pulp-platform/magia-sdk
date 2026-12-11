@@ -1,15 +1,15 @@
 set(TEST_NAME test_maps_collective)
 
-set(SPATZ_KERNELS_DIR ${CMAKE_SOURCE_DIR}/kernels/spatz_fp16)
+set(SPATZ_KERNELS_DIR ${CMAKE_SOURCE_DIR}/kernels)
 add_spatz_task(
     TEST_NAME ${TEST_NAME}
     TASK_SOURCES
-        ${SPATZ_KERNELS_DIR}/reducesum/spatz_task/reducesum_fp16_spatz_task.c
-        ${SPATZ_KERNELS_DIR}/reducemax/spatz_task/reducemax_fp16_spatz_task.c
+        ${SPATZ_KERNELS_DIR}/reducesum/fp16/spatz/spatz_task/reducesum_fp16_spatz_task.c
+        ${SPATZ_KERNELS_DIR}/reducemax/fp16/spatz/spatz_task/reducemax_fp16_spatz_task.c
     FIRST_TASK_NAME reducesum_fp16_spatz_task
     INCLUDE_DIRS
-        ${SPATZ_KERNELS_DIR}/reducesum/include
-        ${SPATZ_KERNELS_DIR}/reducemax/include
+        ${SPATZ_KERNELS_DIR}/reducesum/fp16/spatz/include
+        ${SPATZ_KERNELS_DIR}/reducemax/fp16/spatz/include
 )
 
 add_cv32_executable_with_spatz(

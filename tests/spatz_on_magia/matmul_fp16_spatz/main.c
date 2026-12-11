@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /*
- * Test for the FP16 matmul Spatz kernel in kernels/spatz_fp16/matmul.
+ * Test for the FP16 matmul Spatz kernel in kernels/matmul/fp16/spatz.
  *
  * Several shapes in one run: the vector path, the odd-O shape that has to take the
  * alignment guard's scalar fallback, a shared (non-batched) B, and a single batch.

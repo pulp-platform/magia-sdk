@@ -7,7 +7,7 @@
 # kernel source includes/uses both.
 set(TEST_NAME layernorm_fp16_spatz)
 
-set(KERNEL_DIR ${CMAKE_SOURCE_DIR}/kernels/spatz_fp16/layernorm)
+set(KERNEL_DIR ${CMAKE_SOURCE_DIR}/kernels/layernorm/fp16/spatz)
 
 add_spatz_task(
     TEST_NAME ${TEST_NAME}

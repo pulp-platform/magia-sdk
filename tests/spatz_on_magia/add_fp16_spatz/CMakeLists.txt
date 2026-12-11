@@ -2,14 +2,14 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 
-# Test of the kernels/spatz_fp16/add library kernel (MAGIA_add_fp16_spatz).
+# Test of the kernels/add/fp16/spatz library kernel (MAGIA_add_fp16_spatz).
 #
 # TEST_NAME has to be the kernel's task name: add_spatz_task() derives the
 # generated header (add_fp16_spatz_task_bin.h) and the task entry point macro
 # (ADD_FP16_SPATZ_TASK) from it, and the kernel source includes/uses both.
 set(TEST_NAME add_fp16_spatz)
 
-set(KERNEL_DIR ${CMAKE_SOURCE_DIR}/kernels/spatz_fp16/add)
+set(KERNEL_DIR ${CMAKE_SOURCE_DIR}/kernels/add/fp16/spatz)
 
 # Compile the kernel's Spatz task
 add_spatz_task(

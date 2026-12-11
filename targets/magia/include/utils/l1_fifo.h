@@ -620,15 +620,13 @@ static inline void fifo_commit(uint32_t target_hartid,
  * Reserves the sub-ring's tail slot (blocking on backpressure if it is full),
  * gathers the producer-local region described by req->src into the slot's packed
  * payload via idma_memcpy_md_to_nd (local L1 -> remote L1), waiting on each burst
- * through eu_ctrl (pass NULL in stalling mode), then commits (publishes) req->desc.
+ * on the event unit (polling in stalling mode), then commits (publishes) req->desc.
  *
  * Returns 0 on success, or the mover's error code (-1) on a bad descriptor. On
  * error the slot is left unpublished (tail is not advanced) and is reused by the
  * next push.
  */
-static inline int fifo_push(idma_controller_t *idma_ctrl,
-                            eu_controller_t *eu_ctrl,
-                            const fifo_push_req_t *req)
+static inline int fifo_push(const fifo_push_req_t *req)
 {
     /* Guard before fifo_packed_slice indexes dims[rank-1] out of bounds. */
     if (req->src->rank > IDMA_ND_MAX_RANK)
@@ -651,8 +649,7 @@ static inline int fifo_push(idma_controller_t *idma_ctrl,
     }
 
     /* dir=1: OBI (local L1) -> AXI (remote tile L1 slot payload) */
-    int rc = idma_memcpy_md_to_nd(
-        idma_ctrl, 1, dst, req->src_base_addr, req->src, layout, req->elem_bytes, eu_ctrl);
+    int rc = idma_memcpy_md_to_nd(1, dst, req->src_base_addr, req->src, layout, req->elem_bytes);
     if (rc != 0)
         return rc;
 
@@ -677,14 +674,13 @@ static inline int fifo_push(idma_controller_t *idma_ctrl,
  * (`reserved` is that payload address, 0 to reserve now).  The reservation
  * stays valid until this producer publishes on the sub-ring.
  */
-static inline int fifo_push_async_start_reserved(idma_controller_t *idma_ctrl,
-                                                 const fifo_push_req_t *req,
+static inline int fifo_push_async_start_reserved(const fifo_push_req_t *req,
                                                  fifo_pending_push_t *pending,
                                                  uint32_t reserved)
 {
     if (pending != 0)
         pending->active = 0u;
-    if (idma_ctrl == 0 || req == 0 || pending == 0 || req->src == 0 ||
+    if (req == 0 || pending == 0 || req->src == 0 ||
         req->desc == 0 || req->elem_bytes == 0u ||
         req->src->rank > MAPS_IDMA_MAX_RANK ||
         req->desc->rank > MAPS_IDMA_MAX_RANK ||
@@ -707,11 +703,9 @@ static inline int fifo_push_async_start_reserved(idma_controller_t *idma_ctrl,
     /* dir=1: OBI (local L1) -> AXI (remote tile L1 slot payload). */
     const uint8_t direction = 1u;
     idma_ticket_t ticket = shared
-        ? maps_idma_submit_md_to_nd(
-              idma_ctrl, direction, destination + req->dst_offset_bytes,
+        ? maps_idma_submit_md_to_nd(direction, destination + req->dst_offset_bytes,
               req->src_base_addr, req->src, req->dst, req->elem_bytes)
-        : maps_idma_submit_to_packed(
-              idma_ctrl, direction, destination, req->src_base_addr,
+        : maps_idma_submit_to_packed(direction, destination, req->src_base_addr,
               req->src, req->elem_bytes);
     if (ticket == MAPS_IDMA_UNSUPPORTED_TICKET)
         return FIFO_ASYNC_UNSUPPORTED;
@@ -730,11 +724,10 @@ static inline int fifo_push_async_start_reserved(idma_controller_t *idma_ctrl,
     return FIFO_ASYNC_STARTED;
 }
 
-static inline int fifo_push_async_start(idma_controller_t *idma_ctrl,
-                                        const fifo_push_req_t *req,
+static inline int fifo_push_async_start(const fifo_push_req_t *req,
                                         fifo_pending_push_t *pending)
 {
-    return fifo_push_async_start_reserved(idma_ctrl, req, pending, 0u);
+    return fifo_push_async_start_reserved(req, pending, 0u);
 }
 
 /** Return non-zero when the pending push's DMA transfer has completed. */
@@ -765,13 +758,12 @@ static inline uint32_t fifo_push_async_publish_completed(fifo_pending_push_t *pe
 }
 
 /** Wait for a submitted push, then publish its FIFO slot to the consumer. */
-static inline int fifo_push_async_finish(eu_controller_t *eu_ctrl,
-                                         fifo_pending_push_t *pending)
+static inline int fifo_push_async_finish(fifo_pending_push_t *pending)
 {
-    if (eu_ctrl == 0 || pending == 0 || pending->active == 0u)
+    if (pending == 0 || pending->active == 0u)
         return -1;
 
-    maps_idma_wait_ticket(eu_ctrl, pending->direction, pending->ticket);
+    maps_idma_wait_ticket(pending->direction, pending->ticket);
     fifo_push_async_commit(pending);
     pending->active = 0u;
     return 0;

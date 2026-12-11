@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /*
- * Test for the FP16 mul Spatz kernel in kernels/spatz_fp16/mul.
+ * Test for the FP16 mul Spatz kernel in kernels/mul/fp16/spatz.
  *
  * One case per entry point: the flat elementwise multiply, and the two broadcast
  * forms ONNX Mul needs - a shared row (vfmul.vv) and a per-row scalar

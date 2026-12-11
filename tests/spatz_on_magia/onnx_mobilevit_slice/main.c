@@ -53,14 +53,13 @@ static inline uint32_t read_cycle(void)
     return cycle;
 }
 
-static inline void layer_barrier(fsync_controller_t *fsync, eu_controller_t *event_unit)
+static inline void layer_barrier(void)
 {
-    fsync_sync_global(fsync);
-    eu_fsync_wait(event_unit, WFE);
+    fsync_sync_global();
+    eu_fsync_wait(WFE);
 }
 
-static void run_token(uint32_t token, fsync_controller_t *fsync,
-                      eu_controller_t *event_unit)
+static void run_token(uint32_t token)
 {
     const float16 *input = data_at(SLICE_INPUTS_OFFSET) + token * SLICE_ELEMENTS;
     uint32_t input_shape[4] = {1u, 128u, 4u, 16u};
@@ -70,59 +69,46 @@ static void run_token(uint32_t token, fsync_controller_t *fsync,
     MAGIA_groupnorm_fp16_spatz(input, norm, data_at(SLICE_GN_SCALE_OFFSET),
                                data_at(SLICE_GN_BIAS_OFFSET), input_shape, 1u,
                                (float16)1.00135803e-05f);
-    layer_barrier(fsync, event_unit);
+    layer_barrier();
     MAGIA_conv2dgemm_fp16_spatz(norm, data_at(SLICE_QKV_WEIGHT_OFFSET),
                                 data_at(SLICE_QKV_BIAS_OFFSET), qkv, input_shape,
                                 qkv_shape, 1u, 1u, 1u, 1u, 0u, 0u, 1u, 1);
-    layer_barrier(fsync, event_unit);
+    layer_barrier();
     MAGIA_softmax_fp16_spatz(qkv, query, softmax_shape);
-    layer_barrier(fsync, event_unit);
+    layer_barrier();
     MAGIA_mul_bcast_fp16_spatz(qkv + QUERY_ELEMENTS, query, weighted, 128u, 64u, 0u);
-    layer_barrier(fsync, event_unit);
+    layer_barrier();
     MAGIA_reducesum_fp16_spatz(weighted, reduced, 512u, 16u, 1u);
-    layer_barrier(fsync, event_unit);
+    layer_barrier();
     MAGIA_relu_fp16_spatz(qkv + QUERY_ELEMENTS + SLICE_ELEMENTS, activated,
                           SLICE_ELEMENTS);
-    layer_barrier(fsync, event_unit);
+    layer_barrier();
     MAGIA_mul_bcast_fp16_spatz(activated, reduced, fused, 512u, 16u, 1u);
-    layer_barrier(fsync, event_unit);
+    layer_barrier();
     MAGIA_conv2dgemm_fp16_spatz(fused, data_at(SLICE_OUT_WEIGHT_OFFSET),
                                 data_at(SLICE_OUT_BIAS_OFFSET), projected,
                                 input_shape, input_shape, 1u, 1u, 1u, 1u,
                                 0u, 0u, 1u, 1);
-    layer_barrier(fsync, event_unit);
+    layer_barrier();
     MAGIA_add_fp16_spatz(input, projected, outputs[token], SLICE_ELEMENTS);
     output_cycles[HID][token] = read_cycle() - window_start;
-    layer_barrier(fsync, event_unit);
+    layer_barrier();
 }
 
 int main(void)
 {
-    fsync_config_t fsync_config;
-    fsync_controller_t fsync;
-    eu_config_t event_config;
-    eu_controller_t event_unit;
     uint32_t completion_cycles[MOBILEVIT_SLICE_TOKENS];
 
     kt_spatz_init((uint32_t)&_spatz_binary_start);
-    event_config.hartid = HID;
-    event_unit.base = 0;
-    event_unit.cfg = &event_config;
-    event_unit.api = &eu_api;
-    eu_fsync_init(&event_unit, 0);
-    fsync_config.hartid = HID;
-    fsync.base = 0;
-    fsync.cfg = &fsync_config;
-    fsync.api = &fsync_api;
-    fsync_init(&fsync);
+    fsync_init();
 
-    layer_barrier(&fsync, &event_unit);
+    layer_barrier();
     if (HID == 0u)
         window_start = read_cycle();
-    layer_barrier(&fsync, &event_unit);
+    layer_barrier();
 
     for (uint32_t token = 0u; token < MOBILEVIT_SLICE_TOKENS; ++token) {
-        run_token(token, &fsync, &event_unit);
+        run_token(token);
         if (HID == 0u) {
             uint32_t completion = 0u;
             for (uint32_t tile = 0u; tile < NUM_HARTS; ++tile)

@@ -7,7 +7,7 @@
 # kernel source includes/uses both.
 set(TEST_NAME conv2dgemm_fp16_spatz)
 
-set(KERNEL_DIR ${CMAKE_SOURCE_DIR}/kernels/spatz_fp16/conv2dgemm)
+set(KERNEL_DIR ${CMAKE_SOURCE_DIR}/kernels/conv2dgemm/fp16/spatz)
 
 add_spatz_task(
     TEST_NAME ${TEST_NAME}

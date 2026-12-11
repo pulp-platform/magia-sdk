@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /*
- * Exercises kernels/spatz_fp16/conv2dgemm on the whole mesh.
+ * Exercises kernels/conv2dgemm/fp16/spatz on the whole mesh.
  *
  * The kernel shards the output channels, blocks the im2col over the output rows, and
  * takes a different path per stride and per grouping, so this runs five convolutions over

@@ -678,44 +678,38 @@ __attribute__((noinline))
 static void issue_l2_read_token(const tile_plan_t *plan,
                                        const l2_read_desc_t *read,
                                        uint32_t token,
-                                       uint32_t slot,
-                                       idma_controller_t *idma_ctrl,
-                                       eu_controller_t *eu_ctrl)
+                                       uint32_t slot)
 {
     uint32_t dst_addr = local_subslice_addr(plan, &read->dst, slot);
     uint32_t src_addr = read->src_l2_addr + token * read->src_l2_token_stride_bytes;
 
-    idma_memcpy_md_to_nd(idma_ctrl, 0u, dst_addr, src_addr, &read->copy_src, &read->copy_dst,
-                         read->dst.elem_bytes, eu_ctrl);
+    idma_memcpy_md_to_nd(0u, dst_addr, src_addr, &read->copy_src, &read->copy_dst,
+                         read->dst.elem_bytes);
 }
 
 __attribute__((noinline))
 static void issue_l2_write_token(const tile_plan_t *plan,
                                         const l2_write_desc_t *write,
                                         uint32_t token,
-                                        uint32_t slot,
-                                        idma_controller_t *idma_ctrl,
-                                        eu_controller_t *eu_ctrl)
+                                        uint32_t slot)
 {
     uint32_t src_addr = local_subslice_addr(plan, &write->src, slot);
     uint32_t dst_addr = write->dst_l2_addr + token * write->dst_l2_token_stride_bytes;
 
-    idma_memcpy_md_to_nd(idma_ctrl, 1u, dst_addr, src_addr, &write->copy_src, &write->copy_dst,
-                         write->src.elem_bytes, eu_ctrl);
+    idma_memcpy_md_to_nd(1u, dst_addr, src_addr, &write->copy_src, &write->copy_dst,
+                         write->src.elem_bytes);
 }
 
 __attribute__((noinline))
 static void issue_send(const tile_plan_t *plan,
                               const send_desc_t *send,
-                              uint32_t slot,
-                              idma_controller_t *idma_ctrl,
-                              eu_controller_t *eu_ctrl)
+                              uint32_t slot)
 {
     uint32_t src_addr = local_subslice_addr(plan, &send->src, slot);
     uint32_t dst_addr = remote_subslice_addr(send, slot);
 
-    idma_memcpy_md_to_nd(idma_ctrl, 1u, dst_addr, src_addr, &send->copy_src, &send->copy_dst,
-                         send->src.elem_bytes, eu_ctrl);
+    idma_memcpy_md_to_nd(1u, dst_addr, src_addr, &send->copy_src, &send->copy_dst,
+                         send->src.elem_bytes);
     publish_ready(plan, send->dst_hartid, send->transition_id, send->ready_flag_id, slot);
 }
 
@@ -898,14 +892,9 @@ maps_execute_builtin_op(const tile_plan_t *plan, const op_desc_t *op, uint32_t s
 // high level tile operation executor
 static inline void execute_op(const tile_plan_t *plan,
                               const op_desc_t *op,
-                              uint32_t slot,
-                              idma_controller_t *idma_ctrl,
-                              eu_controller_t *eu_ctrl)
+                              uint32_t slot)
 {
     int rc;
-
-    (void)idma_ctrl;
-    (void)eu_ctrl;
 
     // if there is a custom kernel, run it
     if (plan->execute_op != NULL) {
@@ -936,13 +925,13 @@ static inline uint32_t maps_token_slot(const tile_plan_t *plan, uint32_t token)
 
 // main tile initialization function, basically just read l2 initializers
 static inline void
-init_tile(const tile_plan_t *plan, idma_controller_t *idma_ctrl, eu_controller_t *eu_ctrl)
+init_tile(const tile_plan_t *plan)
 {
     maps_trace_event(plan, 0u, 0u, "init-begin", plan->num_init_l2_reads);
 
     for (uint32_t i = 0; i < plan->num_init_l2_reads; ++i) {
         maps_trace_event(plan, 0u, 0u, "init-read", i);
-        issue_l2_read_token(plan, &plan->init_l2_reads[i], 0u, 0u, idma_ctrl, eu_ctrl);
+        issue_l2_read_token(plan, &plan->init_l2_reads[i], 0u, 0u);
         maps_trace_event(plan, 0u, 0u, "init-read-done", i);
     }
 
@@ -951,9 +940,7 @@ init_tile(const tile_plan_t *plan, idma_controller_t *idma_ctrl, eu_controller_t
 
 // main tokenized tile loop
 static inline void run_tile_token(const tile_plan_t *plan,
-                                  uint32_t token,
-                                  idma_controller_t *idma_ctrl,
-                                  eu_controller_t *eu_ctrl)
+                                  uint32_t token)
 {
     // Set double buffering slot
     uint32_t slot = maps_token_slot(plan, token);
@@ -962,7 +949,7 @@ static inline void run_tile_token(const tile_plan_t *plan,
     // Do L2 reads
     for (uint32_t i = 0; i < plan->num_l2_reads; ++i) {
         uint32_t step_start = maps_read_cycle();
-        issue_l2_read_token(plan, &plan->l2_reads[i], token, slot, idma_ctrl, eu_ctrl);
+        issue_l2_read_token(plan, &plan->l2_reads[i], token, slot);
         maps_trace_duration(plan, token, slot, "l2-read", i,
                             maps_read_cycle() - step_start);
     }
@@ -978,14 +965,14 @@ static inline void run_tile_token(const tile_plan_t *plan,
     // Perform actual operations
     for (uint32_t i = 0; i < plan->num_ops; ++i) {
         uint32_t step_start = maps_read_cycle();
-        execute_op(plan, &plan->ops[i], slot, idma_ctrl, eu_ctrl);
+        execute_op(plan, &plan->ops[i], slot);
         maps_trace_duration(plan, token, slot, "op", i, maps_read_cycle() - step_start);
     }
 
     // Do L1-L1 sends
     for (uint32_t i = 0; i < plan->num_sends; ++i) {
         uint32_t step_start = maps_read_cycle();
-        issue_send(plan, &plan->sends[i], slot, idma_ctrl, eu_ctrl);
+        issue_send(plan, &plan->sends[i], slot);
         maps_trace_duration(plan, token, slot, "send", plan->sends[i].transition_id,
                             maps_read_cycle() - step_start);
     }
@@ -993,7 +980,7 @@ static inline void run_tile_token(const tile_plan_t *plan,
     // Do L2 writes
     for (uint32_t i = 0; i < plan->num_l2_writes; ++i) {
         uint32_t step_start = maps_read_cycle();
-        issue_l2_write_token(plan, &plan->l2_writes[i], token, slot, idma_ctrl, eu_ctrl);
+        issue_l2_write_token(plan, &plan->l2_writes[i], token, slot);
         maps_trace_duration(plan, token, slot, "l2-write", i,
                             maps_read_cycle() - step_start);
     }
@@ -1003,14 +990,12 @@ static inline void run_tile_token(const tile_plan_t *plan,
 
 // top level wrapper for multi-token execution
 static inline void run_tile_tokens(const tile_plan_t *plan,
-                                   uint32_t num_tokens,
-                                   idma_controller_t *idma_ctrl,
-                                   eu_controller_t *eu_ctrl)
+                                   uint32_t num_tokens)
 {
     uint32_t run_start = maps_read_cycle();
 
     for (uint32_t token = 0; token < num_tokens; ++token) {
-        run_tile_token(plan, token, idma_ctrl, eu_ctrl);
+        run_tile_token(plan, token);
     }
 
     maps_trace_duration(plan, 0u, 0u, "run", num_tokens, maps_read_cycle() - run_start);

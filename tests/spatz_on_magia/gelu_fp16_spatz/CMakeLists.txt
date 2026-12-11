@@ -2,17 +2,17 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 
-# Test of the kernels/spatz_fp16/gelu library kernel (MAGIA_gelu_fp16_spatz).
+# Test of the kernels/gelu/fp16/spatz library kernel (MAGIA_gelu_fp16_spatz).
 #
 # Note that tests/spatz_on_magia/onnx_gelu does NOT cover this kernel: it carries its
-# own local spatz_task/onnx_gelu_task.c and never links kernels/spatz_fp16/gelu.
+# own local spatz_task/onnx_gelu_task.c and never links kernels/gelu/fp16/spatz.
 #
 # TEST_NAME has to be the kernel's task name: add_spatz_task() derives the
 # generated header (<name>_task_bin.h) and the task entry macro from it, and the
 # kernel source includes/uses both.
 set(TEST_NAME gelu_fp16_spatz)
 
-set(KERNEL_DIR ${CMAKE_SOURCE_DIR}/kernels/spatz_fp16/gelu)
+set(KERNEL_DIR ${CMAKE_SOURCE_DIR}/kernels/gelu/fp16/spatz)
 
 add_spatz_task(
     TEST_NAME ${TEST_NAME}

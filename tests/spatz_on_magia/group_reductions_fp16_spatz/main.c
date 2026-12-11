@@ -29,13 +29,7 @@ static inline uint32_t read_cycles(void)
 
 static int wait_for_spatz(void)
 {
-    eu_config_t config = {.hartid = get_hartid()};
-    eu_controller_t controller = {
-        .base = 0,
-        .cfg = &config,
-        .api = &eu_api,
-    };
-    if (eu_spatz_wait(&controller, WFE) == 0)
+    if (eu_spatz_wait(WFE) == 0)
         return -1;
     return (int)spatz_get_exit_code();
 }

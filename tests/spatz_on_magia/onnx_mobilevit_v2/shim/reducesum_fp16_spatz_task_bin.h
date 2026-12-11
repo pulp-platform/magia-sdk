@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /*
- * Shim so kernels/spatz_fp16/reducesum/src can be compiled unmodified into this test.
+ * Shim so kernels/reducesum/fp16/spatz/src can be compiled unmodified into this test.
  *
  * Each kernel driver includes its own <op>_fp16_spatz_task_bin.h, but one executable
  * gets exactly one Spatz binary, and here that binary holds twelve tasks (the eleven

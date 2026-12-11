@@ -8,7 +8,7 @@
 # at it (see the comment in any of those shims).
 set(TEST_NAME onnx_resnet18)
 
-set(KERNELS_DIR ${CMAKE_SOURCE_DIR}/kernels/spatz_fp16)
+set(KERNELS_DIR ${CMAKE_SOURCE_DIR}/kernels)
 
 set(RN18_KERNELS
     conv2dgemm
@@ -24,14 +24,14 @@ set(RN18_TASK_SOURCES "")
 set(RN18_KERNEL_SOURCES "")
 set(RN18_KERNEL_INCLUDES "")
 foreach(K ${RN18_KERNELS})
-    list(APPEND RN18_TASK_SOURCES   ${KERNELS_DIR}/${K}/spatz_task/${K}_fp16_spatz_task.c)
-    list(APPEND RN18_KERNEL_SOURCES ${KERNELS_DIR}/${K}/src/${K}_fp16_spatz.c)
-    list(APPEND RN18_KERNEL_INCLUDES ${KERNELS_DIR}/${K}/include)
+    list(APPEND RN18_TASK_SOURCES   ${KERNELS_DIR}/${K}/fp16/spatz/spatz_task/${K}_fp16_spatz_task.c)
+    list(APPEND RN18_KERNEL_SOURCES ${KERNELS_DIR}/${K}/fp16/spatz/src/${K}_fp16_spatz.c)
+    list(APPEND RN18_KERNEL_INCLUDES ${KERNELS_DIR}/${K}/fp16/spatz/include)
 endforeach()
 
 # No Add here broadcasts, but add/src references ADD_BCAST_FP16_SPATZ_TASK unconditionally
 # the way mul/src does, so the task has to be in this binary's table to link.
-list(APPEND RN18_TASK_SOURCES ${KERNELS_DIR}/add/spatz_task/add_bcast_fp16_spatz_task.c)
+list(APPEND RN18_TASK_SOURCES ${KERNELS_DIR}/add/fp16/spatz/spatz_task/add_bcast_fp16_spatz_task.c)
 
 add_spatz_task(
     TEST_NAME ${TEST_NAME}

@@ -117,11 +117,13 @@ static inline int maps_execute_matmul_spatz(
 
 static inline int maps_wait_for_spatz(maps_operation_runtime_t *runtime)
 {
+    /* Poll the unmasked buffer: event-unit waits disable their mask once done, so
+     * EU_CORE_BUFFER_MASKED would hide a Spatz completion that has arrived. */
     if (runtime->background != 0)
-        while (!eu_check_events(EU_SPATZ_DONE_MASK) &&
+        while (!eu_check_events_buffer(EU_SPATZ_DONE_MASK) &&
                runtime->background(runtime->background_ctx))
             ;
-    if (eu_spatz_wait(runtime->eu_ctrl, MAPS_WAIT_MODE) == 0)
+    if (eu_spatz_wait(MAPS_WAIT_MODE) == 0)
         return -1;
     return (int)spatz_get_exit_code();
 }

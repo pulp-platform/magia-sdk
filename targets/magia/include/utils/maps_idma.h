@@ -90,22 +90,24 @@ static inline uint32_t maps_idma_gcd(uint32_t lhs, uint32_t rhs)
     return lhs;
 }
 
-static inline void maps_idma_wait(
-    eu_controller_t *event_unit, uint8_t direction)
+static inline void maps_idma_wait(uint8_t direction)
 {
-    if (event_unit == 0)
-        return;
+#if STALLING
+    /* Stalling builds have no iDMA events: callers re-check their ticket. */
+    (void)direction;
+#else
     if (direction == 0u)
-        eu_idma_wait_a2o(event_unit, WFE);
+        eu_idma_wait_a2o(WFE);
     else
-        eu_idma_wait_o2a(event_unit, WFE);
+        eu_idma_wait_o2a(WFE);
+#endif
 }
 
 static inline void maps_idma_wait_ticket(
-    eu_controller_t *event_unit, uint8_t direction, idma_ticket_t ticket)
+    uint8_t direction, idma_ticket_t ticket)
 {
     while (!idma_ticket_is_done(direction, ticket)) {
-        maps_idma_wait(event_unit, direction);
+        maps_idma_wait(direction);
     }
 }
 
@@ -113,62 +115,54 @@ static inline void maps_idma_wait_ticket(
  * next direction event is insufficient once asynchronous FIFO sends share the
  * engine: an older send may produce that event first. */
 static inline int maps_idma_copy_1d_ticketed(
-    idma_controller_t *controller, uint8_t direction,
-    uint32_t axi_address, uint32_t obi_address, uint32_t bytes,
-    eu_controller_t *event_unit)
+    uint8_t direction,
+    uint32_t axi_address, uint32_t obi_address, uint32_t bytes)
 {
 #if IDMA_MM == 0
-    int result = idma_memcpy_1d(
-        controller, direction, axi_address, obi_address, bytes);
-    maps_idma_wait(event_unit, direction);
+    int result = idma_memcpy_1d(direction, axi_address, obi_address, bytes);
+    maps_idma_wait(direction);
     return result;
 #else
     idma_ticket_t ticket;
-    while ((ticket = idma_submit_1d(
-                controller, direction, axi_address, obi_address, bytes)) == 0u)
-        maps_idma_wait(event_unit, direction);
-    maps_idma_wait_ticket(event_unit, direction, ticket);
+    while ((ticket = idma_submit_1d(direction, axi_address, obi_address, bytes)) == 0u)
+        maps_idma_wait(direction);
+    maps_idma_wait_ticket(direction, ticket);
     return 0;
 #endif
 }
 
 static inline int maps_idma_copy_3d_ticketed(
-    idma_controller_t *controller, uint8_t direction,
+    uint8_t direction,
     uint32_t axi_address, uint32_t obi_address, uint32_t row_bytes,
     uint32_t axi_stride_2, uint32_t obi_stride_2, uint32_t repetitions_2,
-    uint32_t axi_stride_3, uint32_t obi_stride_3, uint32_t repetitions_3,
-    eu_controller_t *event_unit)
+    uint32_t axi_stride_3, uint32_t obi_stride_3, uint32_t repetitions_3)
 {
 #if IDMA_MM == 0
-    int result = idma_memcpy_3d(
-        controller, direction, axi_address, obi_address, row_bytes,
+    int result = idma_memcpy_3d(direction, axi_address, obi_address, row_bytes,
         axi_stride_2, obi_stride_2, repetitions_2,
         axi_stride_3, obi_stride_3, repetitions_3);
-    maps_idma_wait(event_unit, direction);
+    maps_idma_wait(direction);
     return result;
 #else
     idma_ticket_t ticket;
-    while ((ticket = idma_submit_3d(
-                controller, direction, axi_address, obi_address, row_bytes,
+    while ((ticket = idma_submit_3d(direction, axi_address, obi_address, row_bytes,
                 axi_stride_2, obi_stride_2, repetitions_2,
                 axi_stride_3, obi_stride_3, repetitions_3)) == 0u)
-        maps_idma_wait(event_unit, direction);
-    maps_idma_wait_ticket(event_unit, direction, ticket);
+        maps_idma_wait(direction);
+    maps_idma_wait_ticket(direction, ticket);
     return 0;
 #endif
 }
 
 static inline int maps_idma_copy_2d_ticketed(
-    idma_controller_t *controller, uint8_t direction,
+    uint8_t direction,
     uint32_t axi_address, uint32_t obi_address, uint32_t row_bytes,
-    uint32_t axi_stride, uint32_t obi_stride, uint32_t repetitions,
-    eu_controller_t *event_unit)
+    uint32_t axi_stride, uint32_t obi_stride, uint32_t repetitions)
 {
 #if IDMA_MM == 0
-    int result = idma_memcpy_2d_ex(
-        controller, direction, axi_address, obi_address, row_bytes,
+    int result = idma_memcpy_2d_strided(direction, axi_address, obi_address, row_bytes,
         axi_stride, obi_stride, repetitions);
-    maps_idma_wait(event_unit, direction);
+    maps_idma_wait(direction);
     return result;
 #else
     /* The third dimension has one repetition, so its stride is unused.  Pass
@@ -177,10 +171,8 @@ static inline int maps_idma_copy_2d_ticketed(
         ? 0u : (repetitions - 1u) * axi_stride;
     uint32_t obi_page = repetitions == 0u
         ? 0u : (repetitions - 1u) * obi_stride;
-    return maps_idma_copy_3d_ticketed(
-        controller, direction, axi_address, obi_address, row_bytes,
-        axi_stride, obi_stride, repetitions, axi_page, obi_page, 1u,
-        event_unit);
+    return maps_idma_copy_3d_ticketed(direction, axi_address, obi_address, row_bytes,
+        axi_stride, obi_stride, repetitions, axi_page, obi_page, 1u);
 #endif
 }
 
@@ -194,14 +186,13 @@ static inline int maps_idma_copy_2d_ticketed(
  * descriptor because its transfer queue is full.
  */
 static inline idma_ticket_t maps_idma_submit_to_packed(
-    idma_controller_t *controller,
     uint8_t direction,
     uint32_t destination_address,
     uint32_t source_address,
     const tensor_sub_slice_t *source,
     uint32_t element_bytes)
 {
-    if (controller == 0 || source == 0 || source->rank > MAPS_IDMA_MAX_RANK ||
+    if (source == 0 || source->rank > MAPS_IDMA_MAX_RANK ||
         source->num_elems == 0u || element_bytes == 0u)
         return MAPS_IDMA_UNSUPPORTED_TICKET;
 
@@ -266,8 +257,7 @@ static inline idma_ticket_t maps_idma_submit_to_packed(
         ? source_stride_3 : packed_stride_3;
     const uint32_t obi_stride_3 = direction == 0u
         ? packed_stride_3 : source_stride_3;
-    return idma_submit_3d(
-        controller, direction, axi_address, obi_address, row_bytes,
+    return idma_submit_3d(direction, axi_address, obi_address, row_bytes,
         axi_stride_2, obi_stride_2, repetitions_2,
         axi_stride_3, obi_stride_3, repetitions_3);
 }
@@ -282,7 +272,6 @@ static inline idma_ticket_t maps_idma_submit_to_packed(
  * hardware temporarily rejected a valid descriptor because its queue is full.
  */
 static inline idma_ticket_t maps_idma_submit_md_to_nd(
-    idma_controller_t *controller,
     uint8_t direction,
     uint32_t destination_address,
     uint32_t source_address,
@@ -290,7 +279,7 @@ static inline idma_ticket_t maps_idma_submit_md_to_nd(
     const tensor_sub_slice_t *destination,
     uint32_t element_bytes)
 {
-    if (controller == 0 || source == 0 || destination == 0 ||
+    if (source == 0 || destination == 0 ||
         source->rank != destination->rank || source->rank > MAPS_IDMA_MAX_RANK ||
         source->num_elems == 0u || source->num_elems != destination->num_elems ||
         element_bytes == 0u)
@@ -364,21 +353,18 @@ static inline idma_ticket_t maps_idma_submit_md_to_nd(
         ? source_stride_3 : destination_stride_3;
     const uint32_t obi_stride_3 = direction == 0u
         ? destination_stride_3 : source_stride_3;
-    return idma_submit_3d(
-        controller, direction, axi_address, obi_address, row_bytes,
+    return idma_submit_3d(direction, axi_address, obi_address, row_bytes,
         axi_stride_2, obi_stride_2, repetitions_2,
         axi_stride_3, obi_stride_3, repetitions_3);
 }
 
 static inline int idma_memcpy_md_to_nd(
-    idma_controller_t *controller,
     uint8_t direction,
     uint32_t destination_address,
     uint32_t source_address,
     const tensor_sub_slice_t *source,
     const tensor_sub_slice_t *destination,
-    uint32_t element_bytes,
-    eu_controller_t *event_unit)
+    uint32_t element_bytes)
 {
     if (source->rank > MAPS_IDMA_MAX_RANK ||
         destination->rank > MAPS_IDMA_MAX_RANK ||
@@ -503,10 +489,9 @@ static inline int idma_memcpy_md_to_nd(
             ? source_stride_3 : destination_stride_3;
         const uint32_t obi_stride_3 = direction == 0u
             ? destination_stride_3 : source_stride_3;
-        const int result = maps_idma_copy_3d_ticketed(
-            controller, direction, axi_address, obi_address, row_bytes_3d,
+        const int result = maps_idma_copy_3d_ticketed(direction, axi_address, obi_address, row_bytes_3d,
             axi_stride_2, obi_stride_2, repetitions_2,
-            axi_stride_3, obi_stride_3, repetitions_3, event_unit);
+            axi_stride_3, obi_stride_3, repetitions_3);
         return result;
     }
 
@@ -564,9 +549,8 @@ static inline int idma_memcpy_md_to_nd(
             ? source_stride : destination_stride;
         const uint32_t obi_stride = direction == 0u
             ? destination_stride : source_stride;
-        const int result = maps_idma_copy_2d_ticketed(
-            controller, direction, axi_address, obi_address, row_bytes,
-            axi_stride, obi_stride, repetitions, event_unit);
+        const int result = maps_idma_copy_2d_ticketed(direction, axi_address, obi_address, row_bytes,
+            axi_stride, obi_stride, repetitions);
         return result;
     }
 
@@ -590,9 +574,7 @@ static inline int idma_memcpy_md_to_nd(
             ? source_block : destination_block;
         const uint32_t obi_address = direction == 0u
             ? destination_block : source_block;
-        const int result = maps_idma_copy_1d_ticketed(
-            controller, direction, axi_address, obi_address, block_bytes,
-            event_unit);
+        const int result = maps_idma_copy_1d_ticketed(direction, axi_address, obi_address, block_bytes);
         if (result != 0)
             return result;
     }

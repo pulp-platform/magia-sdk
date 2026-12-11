@@ -31,25 +31,16 @@ int main(void)
 {
     const uint32_t hartid = get_hartid();
 
-    idma_config_t idma_cfg = {.hartid = hartid};
-    idma_controller_t idma = {.base = 0u, .cfg = &idma_cfg, .api = &idma_api};
-    eu_config_t eu_cfg = {.hartid = hartid};
-    eu_controller_t eu = {.base = 0u, .cfg = &eu_cfg, .api = &eu_api};
-    fsync_config_t fsync_cfg = {.hartid = hartid};
-    fsync_controller_t fsync = {.base = 0u, .cfg = &fsync_cfg, .api = &fsync_api};
-
-    idma_init(&idma);
-    eu_init(&eu);
+    idma_init();
+    eu_init();
     eu_clear_events(0xffffffffu);
-    eu_idma_init(&eu, 0u);
-    eu_fsync_init(&eu, 0u);
-    fsync_init(&fsync);
+    fsync_init();
 
     if (hartid == CONSUMER_HARTID)
         fifo_init(hartid, 2u, 1u, TRANSFER_BYTES);
 
-    fsync_sync_global(&fsync);
-    eu_fsync_wait(&eu, WFE);
+    fsync_sync_global();
+    eu_fsync_wait(WFE);
 
     uint32_t errors = 0u;
     if (hartid == PRODUCER_HARTID) {
@@ -77,8 +68,8 @@ int main(void)
         fifo_pending_push_t pending[2];
 
         const uint32_t dma_start = perf_get_cycles();
-        errors += fifo_push_async_start(&idma, &request, &pending[0]) != 0;
-        errors += fifo_push_async_start(&idma, &second_request, &pending[1]) != 0;
+        errors += fifo_push_async_start(&request, &pending[0]) != 0;
+        errors += fifo_push_async_start(&second_request, &pending[1]) != 0;
         const uint32_t compute_start = perf_get_cycles();
 
         /* Publication must wait even though the DMA is already running. */
@@ -93,8 +84,8 @@ int main(void)
             computation = computation * 1664525u + 1013904223u;
         const uint32_t compute_end = perf_get_cycles();
 
-        errors += fifo_push_async_finish(&eu, &pending[1]) != 0;
-        errors += fifo_push_async_finish(&eu, &pending[0]) != 0;
+        errors += fifo_push_async_finish(&pending[1]) != 0;
+        errors += fifo_push_async_finish(&pending[0]) != 0;
         const uint32_t dma_done = perf_get_cycles();
 
         errors += fifo_count_from(CONSUMER_HARTID, 0u) != 1u;
@@ -132,7 +123,7 @@ int main(void)
         printf("fifo_async_overlap consumer errors=%u\n", errors);
     }
 
-    fsync_sync_global(&fsync);
-    eu_fsync_wait(&eu, WFE);
+    fsync_sync_global();
+    eu_fsync_wait(WFE);
     return (int)errors;
 }

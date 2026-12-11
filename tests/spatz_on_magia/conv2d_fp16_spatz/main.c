@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-/* Test for the FP16 conv2d Spatz kernel in kernels/spatz_fp16/conv2d. */
+/* Test for the FP16 conv2d Spatz kernel in kernels/conv2d/fp16/spatz. */
 
 #include "tile.h"
 

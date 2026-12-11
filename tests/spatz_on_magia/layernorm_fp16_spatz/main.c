@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /*
- * Test for the FP16 layernorm Spatz kernel in kernels/spatz_fp16/layernorm.
+ * Test for the FP16 layernorm Spatz kernel in kernels/layernorm/fp16/spatz.
  *
  * Three row lengths in one run: one inside a single vector chunk, one longer than VLMAX
  * so the lane accumulator decides the result, and one long enough that the statistics

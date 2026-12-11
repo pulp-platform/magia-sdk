@@ -55,24 +55,17 @@ int main(void)
     if (hartid != 0u)
         return 0;
 
-    idma_config_t idma_config = {.hartid = hartid};
-    idma_controller_t idma = {.base = 0, .cfg = &idma_config, .api = &idma_api};
-    eu_config_t event_config = {.hartid = hartid};
-    eu_controller_t event_unit = {
-        .base = 0, .cfg = &event_config, .api = &eu_api};
-    idma_init(&idma);
-    eu_init(&event_unit);
+    idma_init();
+    eu_init();
     eu_clear_events(0xffffffffu);
-    eu_idma_init(&event_unit, 0u);
 
     uint8_t *l1 = (uint8_t *)get_l1_base(hartid);
     uint32_t errors = 0u;
 
     const TensorRange contiguous_range[] = {{0u, 8u, 1u}};
     tensor_sub_slice_t contiguous = slice(1u, 8u, contiguous_range);
-    idma_memcpy_md_to_nd(
-        &idma, 0u, (uint32_t)l1, (uint32_t)source,
-        &contiguous, &contiguous, 1u, &event_unit);
+    idma_memcpy_md_to_nd(0u, (uint32_t)l1, (uint32_t)source,
+        &contiguous, &contiguous, 1u);
     errors += check(l1, source, 8u);
 
     const TensorRange source_2d_ranges[] = {
@@ -81,9 +74,8 @@ int main(void)
         {0u, 2u, 10u}, {0u, 3u, 1u}};
     tensor_sub_slice_t source_2d = slice(2u, 6u, source_2d_ranges);
     tensor_sub_slice_t destination_2d = slice(2u, 6u, destination_2d_ranges);
-    idma_memcpy_md_to_nd(
-        &idma, 0u, (uint32_t)(l1 + 32u), (uint32_t)source,
-        &source_2d, &destination_2d, 1u, &event_unit);
+    idma_memcpy_md_to_nd(0u, (uint32_t)(l1 + 32u), (uint32_t)source,
+        &source_2d, &destination_2d, 1u);
     const uint8_t expected_2d[] = {0u, 1u, 2u, 8u, 9u, 10u};
     uint8_t actual_2d[] = {
         l1[32], l1[33], l1[34], l1[42], l1[43], l1[44]};
@@ -92,9 +84,8 @@ int main(void)
     const TensorRange sparse_ranges[] = {
         {0u, 2u, 8u}, {0u, 3u, 2u}};
     tensor_sub_slice_t sparse = slice(2u, 6u, sparse_ranges);
-    idma_memcpy_md_to_nd(
-        &idma, 0u, (uint32_t)(l1 + 64u), (uint32_t)source,
-        &sparse, &sparse, 1u, &event_unit);
+    idma_memcpy_md_to_nd(0u, (uint32_t)(l1 + 64u), (uint32_t)source,
+        &sparse, &sparse, 1u);
     const uint8_t expected_sparse[] = {0u, 2u, 4u, 8u, 10u, 12u};
     uint8_t actual_sparse[] = {
         l1[64], l1[66], l1[68], l1[72], l1[74], l1[76]};
@@ -106,9 +97,8 @@ int main(void)
         {0u, 2u, 4u}, {0u, 2u, 2u}, {0u, 2u, 1u}};
     tensor_sub_slice_t source_3d = slice(3u, 8u, source_3d_ranges);
     tensor_sub_slice_t destination_3d = slice(3u, 8u, destination_3d_ranges);
-    idma_memcpy_md_to_nd(
-        &idma, 0u, (uint32_t)(l1 + 96u), (uint32_t)source,
-        &source_3d, &destination_3d, 1u, &event_unit);
+    idma_memcpy_md_to_nd(0u, (uint32_t)(l1 + 96u), (uint32_t)source,
+        &source_3d, &destination_3d, 1u);
     const uint8_t expected_3d[] = {0u, 1u, 4u, 5u, 16u, 17u, 20u, 21u};
     errors += check(l1 + 96u, expected_3d, 8u);
 
@@ -118,9 +108,8 @@ int main(void)
         3u, 8u, destination_strided_3d_ranges);
     for (uint32_t index = 0u; index < 32u; ++index)
         l1[128u + index] = 0xee;
-    idma_memcpy_md_to_nd(
-        &idma, 0u, (uint32_t)(l1 + 128u), (uint32_t)source,
-        &source_3d, &destination_strided_3d, 1u, &event_unit);
+    idma_memcpy_md_to_nd(0u, (uint32_t)(l1 + 128u), (uint32_t)source,
+        &source_3d, &destination_strided_3d, 1u);
     const uint32_t destination_strided_positions[] = {
         0u, 1u, 6u, 7u, 24u, 25u, 30u, 31u};
     for (uint32_t index = 0u; index < 8u; ++index)
@@ -145,9 +134,8 @@ int main(void)
         l1[192u + index] = 0xee;
     for (uint32_t index = 0u; index < 8u; ++index)
         l1[192u + destination_strided_positions[index]] = 0xa0u + index;
-    idma_memcpy_md_to_nd(
-        &idma, 1u, (uint32_t)destination, (uint32_t)(l1 + 192u),
-        &source_strided_3d, &destination_l2_3d, 1u, &event_unit);
+    idma_memcpy_md_to_nd(1u, (uint32_t)destination, (uint32_t)(l1 + 192u),
+        &source_strided_3d, &destination_l2_3d, 1u);
     const uint32_t destination_l2_positions[] = {
         0u, 1u, 8u, 9u, 32u, 33u, 40u, 41u};
     for (uint32_t index = 0u; index < 8u; ++index)
@@ -169,9 +157,8 @@ int main(void)
     tensor_sub_slice_t strided_to_packed_destination = slice(
         1u, 8192u, strided_to_packed_destination_ranges);
     const uint32_t strided_to_packed_start = read_cycle();
-    idma_memcpy_md_to_nd(
-        &idma, 0u, (uint32_t)(l1 + 256u), (uint32_t)source,
-        &strided_to_packed_source, &strided_to_packed_destination, 1u, &event_unit);
+    idma_memcpy_md_to_nd(0u, (uint32_t)(l1 + 256u), (uint32_t)source,
+        &strided_to_packed_source, &strided_to_packed_destination, 1u);
     const uint32_t strided_to_packed_cycles = read_cycle() - strided_to_packed_start;
     for (uint32_t index = 0u; index < 8192u; ++index) {
         const uint32_t source_index = (index / 64u) * 128u + index % 64u;
@@ -188,9 +175,8 @@ int main(void)
     tensor_sub_slice_t packed_to_strided_destination = slice(
         2u, 8192u, packed_to_strided_destination_ranges);
     const uint32_t packed_to_strided_start = read_cycle();
-    idma_memcpy_md_to_nd(
-        &idma, 0u, (uint32_t)(l1 + 17000u), (uint32_t)source,
-        &packed_to_strided_source, &packed_to_strided_destination, 1u, &event_unit);
+    idma_memcpy_md_to_nd(0u, (uint32_t)(l1 + 17000u), (uint32_t)source,
+        &packed_to_strided_source, &packed_to_strided_destination, 1u);
     const uint32_t packed_to_strided_cycles = read_cycle() - packed_to_strided_start;
     for (uint32_t index = 0u; index < 8192u; ++index) {
         const uint32_t destination_index = (index / 64u) * 128u + index % 64u;

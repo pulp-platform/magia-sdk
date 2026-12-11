@@ -31,24 +31,16 @@ static uint8_t expected_byte(uint32_t page, uint32_t row, uint32_t column)
 int main(void)
 {
     const uint32_t hartid = get_hartid();
-    idma_config_t idma_cfg = {.hartid = hartid};
-    idma_controller_t idma = {.base = 0u, .cfg = &idma_cfg, .api = &idma_api};
-    eu_config_t eu_cfg = {.hartid = hartid};
-    eu_controller_t eu = {.base = 0u, .cfg = &eu_cfg, .api = &eu_api};
-    fsync_config_t fsync_cfg = {.hartid = hartid};
-    fsync_controller_t fsync = {.base = 0u, .cfg = &fsync_cfg, .api = &fsync_api};
 
-    idma_init(&idma);
-    eu_init(&eu);
+    idma_init();
+    eu_init();
     eu_clear_events(0xffffffffu);
-    eu_idma_init(&eu, 0u);
-    eu_fsync_init(&eu, 0u);
-    fsync_init(&fsync);
+    fsync_init();
 
     if (hartid == CONSUMER_HARTID)
         fifo_init(hartid, 1u, 1u, TRANSFER_BYTES);
-    fsync_sync_global(&fsync);
-    eu_fsync_wait(&eu, WFE);
+    fsync_sync_global();
+    eu_fsync_wait(WFE);
 
     uint32_t errors = 0u;
     if (hartid == PRODUCER_HARTID) {
@@ -79,14 +71,14 @@ int main(void)
             .elem_bytes = 1u,
         };
         fifo_pending_push_t pending;
-        int result = fifo_push_async_start(&idma, &request, &pending);
+        int result = fifo_push_async_start(&request, &pending);
         errors += result != 0;
         if (result == 0) {
             errors += fifo_count_from(CONSUMER_HARTID, 0u) != 0u;
-            errors += fifo_push_async_finish(&eu, &pending) != 0;
+            errors += fifo_push_async_finish(&pending) != 0;
         } else {
             /* Keep the red test finite while recording that async rejected rank-N. */
-            errors += fifo_push(&idma, &eu, &request) != 0;
+            errors += fifo_push(&request) != 0;
         }
         printf("fifo_async_strided producer errors=%u\n", errors);
     } else if (hartid == CONSUMER_HARTID) {
@@ -106,8 +98,8 @@ int main(void)
         printf("fifo_async_strided consumer errors=%u\n", errors);
     }
 
-    fsync_sync_global(&fsync);
-    eu_fsync_wait(&eu, WFE);
+    fsync_sync_global();
+    eu_fsync_wait(WFE);
 
     /* Four non-unit, non-coalescible dimensions cannot be represented by one
      * hardware descriptor.  Async must report UNSUPPORTED (not queue-full),
@@ -139,12 +131,12 @@ int main(void)
             .elem_bytes = 1u,
         };
         fifo_pending_push_t pending;
-        int result = fifo_push_async_start(&idma, &request, &pending);
+        int result = fifo_push_async_start(&request, &pending);
         errors += result != FIFO_ASYNC_UNSUPPORTED;
         if (result == FIFO_ASYNC_STARTED)
-            errors += fifo_push_async_finish(&eu, &pending) != 0;
+            errors += fifo_push_async_finish(&pending) != 0;
         else
-            errors += fifo_push(&idma, &eu, &request) != 0;
+            errors += fifo_push(&request) != 0;
         printf("fifo_async_strided fallback=%d errors=%u\n", result, errors);
     } else if (hartid == CONSUMER_HARTID) {
         fifo_msg_t message;
@@ -165,7 +157,7 @@ int main(void)
         printf("fifo_async_strided fallback consumer errors=%u\n", errors);
     }
 
-    fsync_sync_global(&fsync);
-    eu_fsync_wait(&eu, WFE);
+    fsync_sync_global();
+    eu_fsync_wait(WFE);
     return (int)errors;
 }

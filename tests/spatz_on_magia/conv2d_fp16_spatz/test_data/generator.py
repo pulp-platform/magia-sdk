@@ -23,7 +23,7 @@ Output channels are the sharded dimension: the kernel splits n * c_out over tile
 # chosen so that every vector access the kernel makes is 4-byte aligned. The Spatz
 # VLSU corrupts misaligned vector accesses (the kernel authors documented this for
 # stores - see the disabled alignment guard in
-# kernels/spatz_fp16/transpose/spatz_task/transpose_fp16_spatz_task.c - and it
+# kernels/transpose/fp16/spatz/spatz_task/transpose_fp16_spatz_task.c - and it
 # affects vle16.v loads just as much). conv2d loads both the source window and the
 # weight row with vle16.v at offset w_win_start and kh * kernel_w, so an odd
 # kernel_w or an odd stride puts those loads on 2-byte addresses: with the usual

@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-/* Test for the FP16 reducesum Spatz kernel in kernels/spatz_fp16/reducesum. */
+/* Test for the FP16 reducesum Spatz kernel in kernels/reducesum/fp16/spatz. */
 
 #include "tile.h"
 

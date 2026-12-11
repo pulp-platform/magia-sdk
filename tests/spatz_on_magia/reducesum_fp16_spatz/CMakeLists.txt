@@ -7,7 +7,7 @@
 # kernel source includes/uses both.
 set(TEST_NAME reducesum_fp16_spatz)
 
-set(KERNEL_DIR ${CMAKE_SOURCE_DIR}/kernels/spatz_fp16/reducesum)
+set(KERNEL_DIR ${CMAKE_SOURCE_DIR}/kernels/reducesum/fp16/spatz)
 
 add_spatz_task(
     TEST_NAME ${TEST_NAME}

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /*
- * Test for the FP16 maxpool2d Spatz kernel in kernels/spatz_fp16/maxpool2d.
+ * Test for the FP16 maxpool2d Spatz kernel in kernels/maxpool2d/fp16/spatz.
  *
  * Two pools over the same input: 2x2/stride 2/pad 0, where every window is 4-byte
  * aligned and the vector path runs, and 3x3/stride 2/pad 1 - ResNet18's pool - where

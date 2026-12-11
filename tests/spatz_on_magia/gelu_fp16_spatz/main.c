@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 // SPDX-License-Identifier: Apache-2.0
 
-/* Test for the FP16 gelu Spatz kernel in kernels/spatz_fp16/gelu. */
+/* Test for the FP16 gelu Spatz kernel in kernels/gelu/fp16/spatz. */
 
 #include "tile.h"
 

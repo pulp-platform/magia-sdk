@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /*
- * Test for the FP16 groupnorm Spatz kernel in kernels/spatz_fp16/groupnorm.
+ * Test for the FP16 groupnorm Spatz kernel in kernels/groupnorm/fp16/spatz.
  *
  * Two cases, see test_data/generator.py: a small one whose 18 shards divide
  * evenly into neither mesh size, and a 65536-element group - large enough that

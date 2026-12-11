@@ -59,9 +59,6 @@
 #define MAPS_TREE_ALL_REDUCE_MAX_ELEMENTS 4u
 
 typedef struct {
-    idma_controller_t *idma_ctrl;
-    redmule_controller_t *redmule_ctrl;
-    eu_controller_t *eu_ctrl;
     uint32_t kernel_abi_version;
     uint32_t task_bundle_abi_version;
     uint32_t spatz_binary_start;
@@ -98,11 +95,10 @@ static inline int maps_operation_runtime_init(maps_operation_runtime_t *runtime)
     if (runtime->kernel_abi_version != MAPS_KERNEL_ABI_VERSION ||
         runtime->task_bundle_abi_version != MAPS_TASK_BUNDLE_ABI_VERSION)
         return -2;
-    if (!runtime->eu_ctrl || !runtime->spatz_params ||
+    if (!runtime->spatz_params ||
         runtime->spatz_params_bytes == 0u)
         return -3;
     if (!runtime->spatz_initialized) {
-        eu_spatz_init(runtime->eu_ctrl, 0u);
         spatz_init(runtime->spatz_binary_start);
         runtime->spatz_initialized = 1u;
     }
@@ -465,7 +461,7 @@ static inline int maps_execute_all_reduce(const tile_plan_t *plan,
     if (local_index == collective->num_participants)
         return -1;
 
-    if (!runtime || !runtime->idma_ctrl || !runtime->eu_ctrl)
+    if (!runtime)
         return -1;
 
     const uint32_t elements = maps_operation_elems(&op->outputs[0]);
@@ -481,9 +477,7 @@ static inline int maps_execute_all_reduce(const tile_plan_t *plan,
         const uint32_t input = maps_collective_input_address(participant, slot);
         const uint32_t output = maps_collective_output_address(participant, slot);
         const uint32_t bytes = elements * sizeof(uint16_t);
-        return maps_idma_copy_1d_ticketed(
-            runtime->idma_ctrl, 1u, output, input, bytes,
-            runtime->eu_ctrl) == 0 ? 0 : -2;
+        return maps_idma_copy_1d_ticketed(1u, output, input, bytes) == 0 ? 0 : -2;
     }
 
     const uint32_t root_hartid = collective->participants[0].hartid;
@@ -518,9 +512,8 @@ static inline int maps_execute_all_reduce(const tile_plan_t *plan,
         const uint32_t input = remote_tile_l1_base(participant->hartid) +
             participant->l1_data_base_offset + participant->input_l1_offset_bytes +
             slot * participant->input_slot_bytes;
-        if (maps_idma_copy_1d_ticketed(
-                runtime->idma_ctrl, 1u, gathered + index * bytes,
-                input, bytes, runtime->eu_ctrl) != 0)
+        if (maps_idma_copy_1d_ticketed(1u, gathered + index * bytes,
+                input, bytes) != 0)
             return -2;
     }
 
@@ -538,9 +531,7 @@ static inline int maps_execute_all_reduce(const tile_plan_t *plan,
         const uint32_t destination = remote_tile_l1_base(participant->hartid) +
             participant->l1_data_base_offset + participant->output_l1_offset_bytes +
             slot * participant->output_slot_bytes;
-        if (maps_idma_copy_1d_ticketed(
-                runtime->idma_ctrl, 1u, destination, output, bytes,
-                runtime->eu_ctrl) != 0)
+        if (maps_idma_copy_1d_ticketed(1u, destination, output, bytes) != 0)
             return -2;
     }
 
@@ -576,11 +567,9 @@ static inline int maps_execute_split_f16(const tile_plan_t *plan,
         const uint32_t output = local_subslice_addr(
             plan, &op->outputs[output_index], slot);
         const uint32_t bytes = elements * sizeof(uint16_t);
-        if (runtime && runtime->idma_ctrl && runtime->eu_ctrl) {
-            if (maps_idma_copy_1d_ticketed(
-                    runtime->idma_ctrl, 1u, output,
-                    input + offset * sizeof(uint16_t), bytes,
-                    runtime->eu_ctrl) != 0)
+        if (runtime) {
+            if (maps_idma_copy_1d_ticketed(1u, output,
+                    input + offset * sizeof(uint16_t), bytes) != 0)
                 return -2;
         } else {
             const uint16_t *source = (const uint16_t *)(input +
@@ -675,8 +664,7 @@ static inline int maps_execute_im2col_f16(
 {
     if (op->params[7] == 0u)
         return maps_execute_im2col_scalar_f16(plan, op, slot);
-    if (!runtime || !runtime->idma_ctrl || !runtime->eu_ctrl ||
-        op->num_inputs != 1u || op->num_outputs != 1u ||
+    if (!runtime || op->num_inputs != 1u || op->num_outputs != 1u ||
         op->inputs[0].rank != 4u || op->outputs[0].rank != 2u ||
         op->inputs[0].shape[0] != 1u ||
         op->inputs[0].elem_type != ELEM_F16 ||
@@ -706,11 +694,9 @@ static inline int maps_execute_im2col_f16(
         maps_operation_high_u16(op->params[4]) == 0u &&
         op->inputs[0].shape[1] == local_k &&
         op->inputs[0].shape[2] * op->inputs[0].shape[3] == local_n) {
-        if (maps_idma_copy_2d_ticketed(
-                runtime->idma_ctrl, 1u, output, input,
+        if (maps_idma_copy_2d_ticketed(1u, output, input,
                 local_n * sizeof(uint16_t), op->outputs[0].strides_bytes[0],
-                op->inputs[0].strides_bytes[1], local_k,
-                runtime->eu_ctrl) != 0)
+                op->inputs[0].strides_bytes[1], local_k) != 0)
             return -2;
         return 0;
     }
@@ -788,24 +774,22 @@ static inline int maps_execute_im2col_f16(
             (valid_y_start * output_w + valid_x_start) *
                 op->outputs[0].strides_bytes[1];
         if (stride_w == 1u) {
-            if (maps_idma_copy_2d_ticketed(
-                    runtime->idma_ctrl, 1u, destination, source,
+            if (maps_idma_copy_2d_ticketed(1u, destination, source,
                     (valid_x_end - valid_x_start) * sizeof(uint16_t),
                     output_w * sizeof(uint16_t),
                     stride_h * op->inputs[0].strides_bytes[2],
-                    valid_y_end - valid_y_start, runtime->eu_ctrl) != 0)
+                    valid_y_end - valid_y_start) != 0)
                 return -2;
         } else {
             /* Gather strided pixels and rows in one descriptor. Submitting a
              * separate two-byte transfer for every pixel repeatedly wakes the
              * core and waits on the DMA, dominating simulation of stride > 1. */
-            if (maps_idma_copy_3d_ticketed(
-                    runtime->idma_ctrl, 1u, destination, source,
+            if (maps_idma_copy_3d_ticketed(1u, destination, source,
                     sizeof(uint16_t), sizeof(uint16_t),
                     stride_w * sizeof(uint16_t), valid_x_end - valid_x_start,
                     output_w * sizeof(uint16_t),
                     stride_h * op->inputs[0].strides_bytes[2],
-                    valid_y_end - valid_y_start, runtime->eu_ctrl) != 0)
+                    valid_y_end - valid_y_start) != 0)
                 return -2;
         }
 #if MAPS_KERNEL_PROGRESS
@@ -953,14 +937,12 @@ static inline int maps_execute_operation(const tile_plan_t *plan,
             plan, &op->outputs[0], slot);
         maps_operation_zero(
             output, op->params[0] * op->params[2] * sizeof(float16));
-        if (redmule_gemm(
-                runtime->redmule_ctrl,
-                local_subslice_addr(plan, &op->inputs[0], slot),
+        if (redmule_gemm(local_subslice_addr(plan, &op->inputs[0], slot),
                 local_subslice_addr(plan, &op->inputs[1], slot), output,
                 (uint16_t)op->params[0], (uint16_t)op->params[1],
                 (uint16_t)op->params[2]) != 0)
             return -1;
-        eu_redmule_wait(runtime->eu_ctrl, MAPS_WAIT_MODE);
+        eu_redmule_wait(MAPS_WAIT_MODE);
         if (op->num_inputs == 3u) {
             uint16_t *values = (uint16_t *)output;
             const uint16_t *bias = (const uint16_t *)local_subslice_addr(

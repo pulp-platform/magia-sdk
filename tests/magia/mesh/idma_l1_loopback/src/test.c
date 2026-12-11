@@ -83,28 +83,14 @@ int main(void)
     const uint32_t destination_address = l1_base + DESTINATION_OFFSET;
     const uint32_t sizes[]             = {64u, 256u, 1024u, 8192u, 65536u};
 
-    idma_config_t idma_cfg      = {.hartid = hartid};
-    idma_controller_t idma_ctrl = {
-        .base = 0u,
-        .cfg  = &idma_cfg,
-        .api  = &idma_api,
-    };
-    eu_config_t eu_cfg      = {.hartid = hartid};
-    eu_controller_t eu_ctrl = {
-        .base = 0u,
-        .cfg  = &eu_cfg,
-        .api  = &eu_api,
-    };
-
-    idma_init(&idma_ctrl);
-    eu_init(&eu_ctrl);
+    idma_init();
+    eu_init();
     eu_clear_events(0xffffffffu);
-    eu_idma_init(&eu_ctrl, 0u);
     initialize_buffers(source_address, destination_address);
 
     /* First use polling so an unsupported self-route terminates with a timeout. */
-    idma_memcpy_1d(&idma_ctrl, 1u, destination_address, source_address, sizes[0]);
-    const uint32_t route_completed = eu_idma_wait_o2a(&eu_ctrl, POLLING);
+    idma_memcpy_1d(1u, destination_address, source_address, sizes[0]);
+    const uint32_t route_completed = eu_idma_wait_o2a(POLLING);
     const uint32_t route_errors =
         route_completed ? check_copy(source_address, destination_address, sizes[0]) : sizes[0];
     printf("idma_l1_loopback route_completed=%u errors=%u\n", route_completed, route_errors);
@@ -119,9 +105,8 @@ int main(void)
 
         for (uint32_t repetition = 0u; repetition < TIMED_REPETITIONS; ++repetition) {
             const uint32_t start_cycles = perf_get_cycles();
-            idma_memcpy_1d(
-                &idma_ctrl, 1u, destination_address, source_address, size_bytes);
-            eu_idma_wait_o2a(&eu_ctrl, WFE);
+            idma_memcpy_1d(1u, destination_address, source_address, size_bytes);
+            eu_idma_wait_o2a(WFE);
             const uint32_t elapsed_cycles = perf_get_cycles() - start_cycles;
             total_cycles += elapsed_cycles;
             if (elapsed_cycles < minimum_cycles)
@@ -142,15 +127,14 @@ int main(void)
     uint32_t qkv_minimum_cycles = UINT32_MAX;
     for (uint32_t repetition = 0u; repetition < TIMED_REPETITIONS; ++repetition) {
         const uint32_t start_cycles = perf_get_cycles();
-        idma_memcpy_2d_ex(&idma_ctrl,
-                          1u,
+        idma_memcpy_2d_strided(1u,
                           destination_address,
                           source_address,
                           64u,
                           64u,
                           128u,
                           128u);
-        eu_idma_wait_o2a(&eu_ctrl, WFE);
+        eu_idma_wait_o2a(WFE);
         const uint32_t elapsed_cycles = perf_get_cycles() - start_cycles;
         qkv_total_cycles += elapsed_cycles;
         if (elapsed_cycles < qkv_minimum_cycles)
@@ -191,7 +175,7 @@ int main(void)
 
     const uint32_t unpack_start = perf_get_cycles();
     maps_fifo_unpack(
-        &message, &destination, destination_address, &idma_ctrl, &eu_ctrl);
+        &message, &destination, destination_address);
     const uint32_t unpack_cycles = perf_get_cycles() - unpack_start;
     const uint32_t unpack_errors =
         check_qkv_fragment_unpack(source_address, destination_address);

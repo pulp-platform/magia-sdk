@@ -406,24 +406,15 @@ int main(void)
 {
     const uint32_t hartid = get_hartid();
 
-    idma_config_t idma_cfg = {.hartid = hartid};
-    idma_controller_t idma = {.base = 0u, .cfg = &idma_cfg, .api = &idma_api};
-    eu_config_t eu_cfg = {.hartid = hartid};
-    eu_controller_t eu = {.base = 0u, .cfg = &eu_cfg, .api = &eu_api};
-    fsync_config_t fsync_cfg = {.hartid = hartid};
-    fsync_controller_t fsync = {.base = 0u, .cfg = &fsync_cfg, .api = &fsync_api};
-
-    idma_init(&idma);
-    eu_init(&eu);
+    idma_init();
+    eu_init();
     eu_clear_events(0xffffffffu);
-    eu_idma_init(&eu, 0u);
-    eu_fsync_init(&eu, 0u);
-    fsync_init(&fsync);
+    fsync_init();
 
     /* Only hart 0 clears .bss at boot; the plan tables live there, so no
      * tile may fill them before that has finished. */
-    fsync_sync_global(&fsync);
-    eu_fsync_wait(&eu, WFE);
+    fsync_sync_global();
+    eu_fsync_wait(WFE);
 
     const uint32_t active = hartid < 4u;
     fifo_tile_plan_t plan;
@@ -448,8 +439,8 @@ int main(void)
                     input1[token][row][col] = input1_value(token, row, col);
             }
 
-    fsync_sync_global(&fsync);
-    eu_fsync_wait(&eu, WFE);
+    fsync_sync_global();
+    eu_fsync_wait(WFE);
 
     uint32_t errors = 0u;
     if (active) {
@@ -457,9 +448,9 @@ int main(void)
 #ifdef FIFO_INPLACE_BLOCKING
         /* Blocking transport only, for simulator models without queued DMA. */
         for (uint32_t token = 0; token < NUM_TOKENS; ++token)
-            maps_fifo_run_tile_token(&plan, token, &idma, &eu);
+            maps_fifo_run_tile_token(&plan, token);
 #else
-        maps_fifo_run_tile_tokens(&plan, NUM_TOKENS, &idma, &eu);
+        maps_fifo_run_tile_tokens(&plan, NUM_TOKENS);
 #endif
         uint32_t cycles = perf_get_cycles() - start;
 
@@ -486,8 +477,8 @@ int main(void)
         }
     }
 
-    fsync_sync_global(&fsync);
-    eu_fsync_wait(&eu, WFE);
+    fsync_sync_global();
+    eu_fsync_wait(WFE);
 
     if (hartid == 0u) {
         uint32_t output_errors = check_outputs();

@@ -66,54 +66,45 @@ static uint32_t check_pattern(uint32_t source_address, uint32_t destination_addr
 }
 
 static uint32_t run_1d(
-    idma_controller_t *idma, eu_controller_t *event_unit,
     uint32_t source_address, uint32_t destination_address)
 {
     const uint32_t start = perf_get_cycles();
     for (uint32_t plane = 0u; plane < PLANES; ++plane) {
         for (uint32_t row = 0u; row < ROWS_PER_PLANE; ++row) {
-            idma_memcpy_1d(
-                idma,
-                1u,
+            idma_memcpy_1d(1u,
                 destination_address + plane * DESTINATION_PLANE_STRIDE +
                     row * DESTINATION_ROW_STRIDE,
                 source_address + plane * SOURCE_PLANE_STRIDE +
                     row * SOURCE_ROW_STRIDE,
                 ELEMENT_BYTES);
-            eu_idma_wait_o2a(event_unit, WFE);
+            eu_idma_wait_o2a(WFE);
         }
     }
     return perf_get_cycles() - start;
 }
 
 static uint32_t run_2d(
-    idma_controller_t *idma, eu_controller_t *event_unit,
     uint32_t source_address, uint32_t destination_address)
 {
     const uint32_t start = perf_get_cycles();
     for (uint32_t plane = 0u; plane < PLANES; ++plane) {
-        idma_memcpy_2d_ex(
-            idma,
-            1u,
+        idma_memcpy_2d_strided(1u,
             destination_address + plane * DESTINATION_PLANE_STRIDE,
             source_address + plane * SOURCE_PLANE_STRIDE,
             ELEMENT_BYTES,
             DESTINATION_ROW_STRIDE,
             SOURCE_ROW_STRIDE,
             ROWS_PER_PLANE);
-        eu_idma_wait_o2a(event_unit, WFE);
+        eu_idma_wait_o2a(WFE);
     }
     return perf_get_cycles() - start;
 }
 
 static uint32_t run_3d(
-    idma_controller_t *idma, eu_controller_t *event_unit,
     uint32_t source_address, uint32_t destination_address)
 {
     const uint32_t start = perf_get_cycles();
-    idma_memcpy_3d(
-        idma,
-        1u,
+    idma_memcpy_3d(1u,
         destination_address,
         source_address,
         ELEMENT_BYTES,
@@ -123,12 +114,11 @@ static uint32_t run_3d(
         DESTINATION_PLANE_STRIDE,
         SOURCE_PLANE_STRIDE,
         PLANES);
-    eu_idma_wait_o2a(event_unit, WFE);
+    eu_idma_wait_o2a(WFE);
     return perf_get_cycles() - start;
 }
 
 static uint32_t run_maps(
-    idma_controller_t *idma, eu_controller_t *event_unit,
     uint32_t source_address, uint32_t destination_address)
 {
     const TensorRange source_ranges[] = {
@@ -149,9 +139,8 @@ static uint32_t run_maps(
     };
 
     const uint32_t start = perf_get_cycles();
-    idma_memcpy_md_to_nd(
-        idma, 1u, destination_address, source_address,
-        &source, &destination, ELEMENT_BYTES, event_unit);
+    idma_memcpy_md_to_nd(1u, destination_address, source_address,
+        &source, &destination, ELEMENT_BYTES);
     return perf_get_cycles() - start;
 }
 
@@ -165,24 +154,18 @@ int main(void)
     const uint32_t destination_address =
         get_l1_base(DESTINATION_TILE) + DESTINATION_OFFSET;
 
-    idma_config_t idma_config = {.hartid = hartid};
-    idma_controller_t idma = {.base = 0u, .cfg = &idma_config, .api = &idma_api};
-    eu_config_t event_config = {.hartid = hartid};
-    eu_controller_t event_unit = {
-        .base = 0u, .cfg = &event_config, .api = &eu_api};
-    idma_init(&idma);
-    eu_init(&event_unit);
+    idma_init();
+    eu_init();
     eu_clear_events(0xffffffffu);
-    eu_idma_init(&event_unit, 0u);
 
     initialize_pattern(source_address, destination_address);
-    run_1d(&idma, &event_unit, source_address, destination_address);
+    run_1d(source_address, destination_address);
     uint32_t errors_1d = check_pattern(source_address, destination_address);
-    run_2d(&idma, &event_unit, source_address, destination_address);
+    run_2d(source_address, destination_address);
     uint32_t errors_2d = check_pattern(source_address, destination_address);
-    run_3d(&idma, &event_unit, source_address, destination_address);
+    run_3d(source_address, destination_address);
     uint32_t errors_3d = check_pattern(source_address, destination_address);
-    run_maps(&idma, &event_unit, source_address, destination_address);
+    run_maps(source_address, destination_address);
     uint32_t errors_maps = check_pattern(source_address, destination_address);
 
     uint32_t total_1d = 0u;
@@ -195,13 +178,13 @@ int main(void)
     uint32_t minimum_maps = UINT32_MAX;
     for (uint32_t repetition = 0u; repetition < TIMED_REPETITIONS; ++repetition) {
         const uint32_t cycles_1d =
-            run_1d(&idma, &event_unit, source_address, destination_address);
+            run_1d(source_address, destination_address);
         const uint32_t cycles_2d =
-            run_2d(&idma, &event_unit, source_address, destination_address);
+            run_2d(source_address, destination_address);
         const uint32_t cycles_3d =
-            run_3d(&idma, &event_unit, source_address, destination_address);
+            run_3d(source_address, destination_address);
         const uint32_t cycles_maps =
-            run_maps(&idma, &event_unit, source_address, destination_address);
+            run_maps(source_address, destination_address);
         total_1d += cycles_1d;
         total_2d += cycles_2d;
         total_3d += cycles_3d;

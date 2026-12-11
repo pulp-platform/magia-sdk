@@ -16,8 +16,7 @@ static inline uint32_t maps_dma_contiguous(const subslice_desc_t *sub)
 static inline int maps_execute_reshape_dma(const tile_plan_t *plan,
     const op_desc_t *op, uint32_t slot, maps_operation_runtime_t *runtime)
 {
-    if (!runtime || !runtime->idma_ctrl || !runtime->eu_ctrl ||
-        op->num_inputs != 1u || op->num_outputs != 1u ||
+    if (!runtime || op->num_inputs != 1u || op->num_outputs != 1u ||
         op->inputs[0].elem_type != op->outputs[0].elem_type ||
         op->inputs[0].elem_bytes != op->outputs[0].elem_bytes ||
         !maps_dma_contiguous(&op->inputs[0]) || !maps_dma_contiguous(&op->outputs[0])) return -1;
@@ -28,7 +27,7 @@ static inline int maps_execute_reshape_dma(const tile_plan_t *plan,
     uint32_t output = local_subslice_addr(plan, &op->outputs[0], slot);
     if (input == output) return 0;
     if ((uint64_t)input < (uint64_t)output + output_bytes && (uint64_t)output < (uint64_t)input + input_bytes) return -3;
-    return maps_idma_copy_1d_ticketed(runtime->idma_ctrl, 1u, output, input, output_bytes, runtime->eu_ctrl);
+    return maps_idma_copy_1d_ticketed(1u, output, input, output_bytes);
 }
 
 /* Translate the permutation into paired source/destination strides. Up to
@@ -37,8 +36,7 @@ static inline int maps_execute_reshape_dma(const tile_plan_t *plan,
 static inline int maps_execute_transpose_dma(const tile_plan_t *plan,
     const op_desc_t *op, uint32_t slot, maps_operation_runtime_t *runtime)
 {
-    if (!runtime || !runtime->idma_ctrl || !runtime->eu_ctrl ||
-        op->num_inputs != 1u || op->num_outputs != 1u ||
+    if (!runtime || op->num_inputs != 1u || op->num_outputs != 1u ||
         op->inputs[0].rank != op->outputs[0].rank ||
         op->inputs[0].elem_type != op->outputs[0].elem_type ||
         op->inputs[0].elem_bytes != op->outputs[0].elem_bytes ||
@@ -46,7 +44,7 @@ static inline int maps_execute_transpose_dma(const tile_plan_t *plan,
     const subslice_desc_t *in = &op->inputs[0], *out = &op->outputs[0];
     uint32_t rank = out->rank, source_stride[MAPS_MAX_RANK], seen = 0u;
     uint32_t input = local_subslice_addr(plan, in, slot), output = local_subslice_addr(plan, out, slot);
-    if (!rank) return maps_idma_copy_1d_ticketed(runtime->idma_ctrl, 1u, output, input, out->elem_bytes, runtime->eu_ctrl);
+    if (!rank) return maps_idma_copy_1d_ticketed(1u, output, input, out->elem_bytes);
     uint64_t source_offset = 0u, input_span = in->elem_bytes, output_span = out->elem_bytes;
     for (uint32_t axis = 0; axis < rank; ++axis) {
         uint32_t perm = op->params[axis];
@@ -98,8 +96,8 @@ static inline int maps_execute_transpose_dma(const tile_plan_t *plan,
             remaining /= out->shape[axis];
             src += coordinate * source_stride[axis]; dst += coordinate * out->strides_bytes[axis];
         }
-        if (maps_idma_copy_3d_ticketed(runtime->idma_ctrl, 1u, dst, src, bytes,
-                dst2, src2, reps2, dst3, src3, reps3, runtime->eu_ctrl) != 0) return -6;
+        if (maps_idma_copy_3d_ticketed(1u, dst, src, bytes,
+                dst2, src2, reps2, dst3, src3, reps3) != 0) return -6;
     }
     return 0;
 }

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /*
- * Test for the FP16 add Spatz kernel in kernels/spatz_fp16/add.
+ * Test for the FP16 add Spatz kernel in kernels/add/fp16/spatz.
  *
  * One case per entry point: the flat elementwise add, and the two broadcast forms ONNX
  * Add needs - a shared row (vfadd.vv, which is what a MatMul bias and a shared attention

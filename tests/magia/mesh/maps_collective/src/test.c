@@ -25,10 +25,10 @@ static uint32_t read_cycle(void)
     return cycle;
 }
 
-static void global_barrier(fsync_controller_t *fsync, eu_controller_t *event_unit)
+static void global_barrier(void)
 {
-    fsync_sync_global(fsync);
-    eu_fsync_wait(event_unit, WFE);
+    fsync_sync_global();
+    eu_fsync_wait(WFE);
 }
 
 int main(void)
@@ -38,29 +38,12 @@ int main(void)
     };
     const uint32_t hartid = get_hartid();
 
-    idma_config_t idma_config = {.hartid = hartid};
-    idma_controller_t idma = {
-        .base = 0u, .cfg = &idma_config, .api = &idma_api,
-    };
-    fsync_config_t fsync_config = {.hartid = hartid};
-    fsync_controller_t fsync = {
-        .base = 0u, .cfg = &fsync_config, .api = &fsync_api,
-    };
-    eu_config_t eu_config = {.hartid = hartid};
-    eu_controller_t event_unit = {
-        .base = 0u, .cfg = &eu_config, .api = &eu_api,
-    };
-    idma_init(&idma);
-    fsync_init(&fsync);
-    eu_init(&event_unit);
+    idma_init();
+    fsync_init();
+    eu_init();
     eu_clear_events(0xffffffffu);
-    eu_fsync_init(&event_unit, 0u);
-    eu_idma_init(&event_unit, 0u);
 
     maps_operation_runtime_t runtime = {
-        .idma_ctrl = &idma,
-        .redmule_ctrl = 0,
-        .eu_ctrl = &event_unit,
         .kernel_abi_version = MAPS_KERNEL_ABI_VERSION,
         .task_bundle_abi_version = MAPS_TASK_BUNDLE_ABI_VERSION,
         .spatz_binary_start = SPATZ_BINARY_START,
@@ -174,7 +157,7 @@ int main(void)
         measured_errors[hartid] = 0u;
         op.collective.num_participants = participants;
 
-        global_barrier(&fsync, &event_unit);
+        global_barrier();
         if (hartid < participants) {
             const uint32_t start = read_cycle();
             const int result =
@@ -184,7 +167,7 @@ int main(void)
                 result != 0 ||
                 *output != maps_operation_f32_to_f16((float)participants);
         }
-        global_barrier(&fsync, &event_unit);
+        global_barrier();
 
         if (hartid == 0u) {
             uint32_t maximum = 0u;
@@ -201,7 +184,7 @@ int main(void)
             if (participants == MAX_PARTICIPANTS)
                 errors += maximum >= MAX_64_WAY_CYCLES;
         }
-        global_barrier(&fsync, &event_unit);
+        global_barrier();
     }
 
     if (hartid == 0u)

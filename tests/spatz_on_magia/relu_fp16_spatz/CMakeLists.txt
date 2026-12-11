@@ -7,7 +7,7 @@
 # kernel source includes/uses both.
 set(TEST_NAME relu_fp16_spatz)
 
-set(KERNEL_DIR ${CMAKE_SOURCE_DIR}/kernels/spatz_fp16/relu)
+set(KERNEL_DIR ${CMAKE_SOURCE_DIR}/kernels/relu/fp16/spatz)
 
 add_spatz_task(
     TEST_NAME ${TEST_NAME}

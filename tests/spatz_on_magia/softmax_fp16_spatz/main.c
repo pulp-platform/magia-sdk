@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /*
- * Test for the FP16 softmax Spatz kernel in kernels/spatz_fp16/softmax.
+ * Test for the FP16 softmax Spatz kernel in kernels/softmax/fp16/spatz.
  *
  * Two cases, see test_data/generator.py: an odd row length, which puts every
  * other row on a 2-byte address and so takes the kernel's scalar fallback, and

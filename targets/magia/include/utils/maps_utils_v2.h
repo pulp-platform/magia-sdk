@@ -413,8 +413,7 @@ static inline void maps_fifo_check_msg(const fifo_msg_t *msg, const subslice_des
 
 /* Copy a packed FIFO payload to a potentially strided MAPS destination. */
 static inline void maps_fifo_unpack(const fifo_msg_t *msg, const subslice_desc_t *dst,
-                                    uint32_t dst_addr, idma_controller_t *idma_ctrl,
-                                    eu_controller_t *eu_ctrl)
+                                    uint32_t dst_addr)
 {
     maps_fifo_check_msg(msg, dst);
 
@@ -431,9 +430,8 @@ static inline void maps_fifo_unpack(const fifo_msg_t *msg, const subslice_desc_t
         destination.dims[dimension].stride = dst->strides_bytes[dimension];
     }
 
-    if (idma_memcpy_md_to_nd(
-            idma_ctrl, 1u, dst_addr, msg->data_ptr, &packed, &destination,
-            msg->elem_bytes, eu_ctrl) != 0)
+    if (idma_memcpy_md_to_nd(1u, dst_addr, msg->data_ptr, &packed, &destination,
+            msg->elem_bytes) != 0)
         maps_trap();
 }
 
@@ -464,15 +462,13 @@ static inline void maps_fifo_send_req(const fifo_tile_plan_t *plan,
 static inline void maps_fifo_issue_send(const fifo_tile_plan_t *plan,
                                         const fifo_send_desc_t *send,
                                         uint32_t token,
-                                        uint32_t slot,
-                                        idma_controller_t *idma_ctrl,
-                                        eu_controller_t *eu_ctrl)
+                                        uint32_t slot)
 {
     maps_trace_event((const tile_plan_t *)plan, token, slot, "fifo-send", send->transition_id);
     fifo_push_req_t req;
     maps_fifo_send_req(plan, send, slot, &req);
 
-    if (fifo_push(idma_ctrl, eu_ctrl, &req) != 0)
+    if (fifo_push(&req) != 0)
         maps_trap();
     maps_trace_event((const tile_plan_t *)plan, token, slot, "fifo-sent", send->transition_id);
 }
@@ -483,8 +479,6 @@ static inline int maps_fifo_start_send(const fifo_tile_plan_t *plan,
                                        uint32_t slot,
                                        uint32_t reserved,
                                        uint32_t ahead,
-                                       idma_controller_t *idma_ctrl,
-                                       eu_controller_t *eu_ctrl,
                                        maps_fifo_pending_send_t *pending)
 {
     fifo_push_req_t req;
@@ -492,8 +486,7 @@ static inline int maps_fifo_start_send(const fifo_tile_plan_t *plan,
     req.ahead = ahead;
 
     uint32_t start_cycle = maps_read_cycle();
-    int rc = fifo_push_async_start_reserved(idma_ctrl, &req, &pending->push, reserved);
-    (void)eu_ctrl;
+    int rc = fifo_push_async_start_reserved(&req, &pending->push, reserved);
     if (rc != FIFO_ASYNC_STARTED)
         return rc;
 
@@ -516,15 +509,14 @@ static inline void maps_fifo_unlink_same(maps_fifo_pending_send_t *pending)
 }
 
 static inline void maps_fifo_finish_send(const fifo_tile_plan_t *plan,
-                                         eu_controller_t *eu_ctrl,
                                          maps_fifo_pending_send_t *pending)
 {
     if (!pending->push.active)
         return;
     /* Publish older pushes on the same sub-ring first. */
     while (pending->prev_same != 0)
-        maps_fifo_finish_send(plan, eu_ctrl, pending->prev_same);
-    if (fifo_push_async_finish(eu_ctrl, &pending->push) != 0)
+        maps_fifo_finish_send(plan, pending->prev_same);
+    if (fifo_push_async_finish(&pending->push) != 0)
         maps_trap();
     maps_fifo_unlink_same(pending);
     maps_trace_event((const tile_plan_t *)plan, pending->token, pending->slot,
@@ -575,29 +567,26 @@ static inline void maps_fifo_reap_completed_sends(
 }
 
 static inline void maps_fifo_finish_slot_sends(
-    const fifo_tile_plan_t *plan, eu_controller_t *eu_ctrl,
-    maps_fifo_token_state_t *state)
+    const fifo_tile_plan_t *plan, maps_fifo_token_state_t *state)
 {
     while (state->sends != 0) {
         maps_fifo_pending_send_t *pending = state->sends;
         state->sends = pending->next;
         pending->next = 0;
         --state->num_sends;
-        maps_fifo_finish_send(plan, eu_ctrl, pending);
+        maps_fifo_finish_send(plan, pending);
     }
 }
 
 static inline void maps_fifo_finish_all_sends(
-    const fifo_tile_plan_t *plan, eu_controller_t *eu_ctrl,
-    maps_fifo_token_state_t *states)
+    const fifo_tile_plan_t *plan, maps_fifo_token_state_t *states)
 {
     for (uint32_t slot = 0u; slot < plan->num_token_slots; ++slot)
-        maps_fifo_finish_slot_sends(plan, eu_ctrl, &states[slot]);
+        maps_fifo_finish_slot_sends(plan, &states[slot]);
 }
 
 static inline uint32_t maps_fifo_finish_one_send(
-    const fifo_tile_plan_t *plan, eu_controller_t *eu_ctrl,
-    maps_fifo_token_state_t *states)
+    const fifo_tile_plan_t *plan, maps_fifo_token_state_t *states)
 {
     for (uint32_t slot = 0u; slot < plan->num_token_slots; ++slot) {
         if (states[slot].sends == 0)
@@ -606,15 +595,14 @@ static inline uint32_t maps_fifo_finish_one_send(
         states[slot].sends = pending->next;
         pending->next = 0;
         --states[slot].num_sends;
-        maps_fifo_finish_send(plan, eu_ctrl, pending);
+        maps_fifo_finish_send(plan, pending);
         return 1u;
     }
     return 0u;
 }
 
 static inline void maps_fifo_finish_subring_sends(
-    const fifo_tile_plan_t *plan, eu_controller_t *eu_ctrl,
-    maps_fifo_token_state_t *states, uint32_t target_hartid,
+    const fifo_tile_plan_t *plan, maps_fifo_token_state_t *states, uint32_t target_hartid,
     uint32_t producer_idx)
 {
     for (uint32_t slot = 0u; slot < plan->num_token_slots; ++slot) {
@@ -629,7 +617,7 @@ static inline void maps_fifo_finish_subring_sends(
             *link = pending->next;
             pending->next = 0;
             --states[slot].num_sends;
-            maps_fifo_finish_send(plan, eu_ctrl, pending);
+            maps_fifo_finish_send(plan, pending);
         }
     }
 }
@@ -705,8 +693,6 @@ static inline uint32_t maps_fifo_wait_recv(const fifo_tile_plan_t *plan,
                                            uint32_t token,
                                            uint32_t slot,
                                            uint32_t inplace,
-                                           idma_controller_t *idma_ctrl,
-                                           eu_controller_t *eu_ctrl,
                                            maps_fifo_token_state_t *states)
 {
     fifo_msg_t msg;
@@ -757,8 +743,7 @@ static inline uint32_t maps_fifo_wait_recv(const fifo_tile_plan_t *plan,
 
         maps_fifo_unpack(
             &msg, &recv->dst,
-            local_subslice_addr((const tile_plan_t *)plan, &recv->dst, slot),
-            idma_ctrl, eu_ctrl);
+            local_subslice_addr((const tile_plan_t *)plan, &recv->dst, slot));
         fifo_release(plan->hartid, msg.src);
         maps_trace_event((const tile_plan_t *)plan, token, slot, "fifo-recv",
                          recv->transition_id);
@@ -768,15 +753,13 @@ static inline uint32_t maps_fifo_wait_recv(const fifo_tile_plan_t *plan,
 
 /* Copy one descriptor array to *next in L1 and return its new address. */
 static inline const void *maps_fifo_array_to_l1(const void *src, uint32_t bytes,
-                                                uint32_t *next,
-                                                idma_controller_t *idma_ctrl,
-                                                eu_controller_t *eu_ctrl)
+                                                uint32_t *next)
 {
     if (src == 0 || bytes == 0u)
         return src;
     const uint32_t dst = *next;
     /* dir=0: AXI (L2) -> OBI (local L1). */
-    if (maps_idma_copy_1d_ticketed(idma_ctrl, 0u, (uint32_t)src, dst, bytes, eu_ctrl) != 0)
+    if (maps_idma_copy_1d_ticketed(0u, (uint32_t)src, dst, bytes) != 0)
         maps_trap();
     *next = (dst + bytes + 15u) & ~15u;
     return (const void *)dst;
@@ -786,16 +769,14 @@ static inline const void *maps_fifo_array_to_l1(const void *src, uint32_t bytes,
  * control core reads during a token is a load over the NoC.  Copy them into
  * this tile's L1 once and repoint the plan.  The generator reserves the region
  * after the planned slice data and checks it fits below the task scratch. */
-static inline void maps_fifo_plan_to_l1(fifo_tile_plan_t *plan,
-                                        idma_controller_t *idma_ctrl,
-                                        eu_controller_t *eu_ctrl)
+static inline void maps_fifo_plan_to_l1(fifo_tile_plan_t *plan)
 {
     if (plan->descriptor_l1_offset == 0u)
         return;
     uint32_t next = get_l1_base(plan->hartid) + plan->descriptor_l1_offset;
 #define MAPS_FIFO_ARRAY_TO_L1(field, count)                                        \
     plan->field = maps_fifo_array_to_l1(plan->field, (count) * sizeof(*plan->field), \
-                                        &next, idma_ctrl, eu_ctrl)
+                                        &next)
     MAPS_FIFO_ARRAY_TO_L1(slices, plan->num_slices);
     MAPS_FIFO_ARRAY_TO_L1(init_l2_reads, plan->num_init_l2_reads);
     MAPS_FIFO_ARRAY_TO_L1(l2_reads, plan->num_l2_reads);
@@ -807,13 +788,10 @@ static inline void maps_fifo_plan_to_l1(fifo_tile_plan_t *plan,
 #undef MAPS_FIFO_ARRAY_TO_L1
 }
 
-static inline void maps_fifo_init_tile(const fifo_tile_plan_t *plan,
-                                       idma_controller_t *idma_ctrl,
-                                       eu_controller_t *eu_ctrl)
+static inline void maps_fifo_init_tile(const fifo_tile_plan_t *plan)
 {
     for (uint32_t i = 0; i < plan->num_init_l2_reads; ++i)
-        issue_l2_read_token((const tile_plan_t *)plan, &plan->init_l2_reads[i], 0u, 0u,
-                            idma_ctrl, eu_ctrl);
+        issue_l2_read_token((const tile_plan_t *)plan, &plan->init_l2_reads[i], 0u, 0u);
 }
 
 static inline void maps_fifo_execute_operation(const fifo_tile_plan_t *plan,
@@ -849,17 +827,14 @@ static inline void maps_fifo_execute_operation(const fifo_tile_plan_t *plan,
 #endif
 }
 
-static inline void maps_fifo_run_tile_token(const fifo_tile_plan_t *plan, uint32_t token,
-                                            idma_controller_t *idma_ctrl,
-                                            eu_controller_t *eu_ctrl)
+static inline void maps_fifo_run_tile_token(const fifo_tile_plan_t *plan, uint32_t token)
 {
     uint32_t slot = maps_token_slot((const tile_plan_t *)plan, token);
     uint32_t token_start = maps_read_cycle();
 
     for (uint32_t i = 0; i < plan->num_l2_reads; ++i) {
         uint32_t step_start = maps_read_cycle();
-        issue_l2_read_token((const tile_plan_t *)plan, &plan->l2_reads[i], token, slot,
-                            idma_ctrl, eu_ctrl);
+        issue_l2_read_token((const tile_plan_t *)plan, &plan->l2_reads[i], token, slot);
         maps_trace_duration((const tile_plan_t *)plan, token, slot, "l2-read", i,
                             maps_read_cycle() - step_start);
     }
@@ -872,12 +847,11 @@ static inline void maps_fifo_run_tile_token(const fifo_tile_plan_t *plan, uint32
     for (uint32_t i = 0; i < plan->num_recvs; ++i) {
         uint32_t step_start = maps_read_cycle();
 #if MAPS_FIFO_INPLACE_RECV
-        if (maps_fifo_wait_recv(plan, &plan->recvs[i], token, slot, inplace[i],
-                                idma_ctrl, eu_ctrl, 0))
+        if (maps_fifo_wait_recv(plan, &plan->recvs[i], token, slot, inplace[i], 0))
             held[num_held++] = plan->recvs[i].producer_idx;
 #else
         maps_fifo_wait_recv(
-            plan, &plan->recvs[i], token, slot, 0u, idma_ctrl, eu_ctrl, 0);
+            plan, &plan->recvs[i], token, slot, 0u, 0);
 #endif
         maps_trace_duration((const tile_plan_t *)plan, token, slot, "recv",
                             plan->recvs[i].transition_id,
@@ -900,15 +874,14 @@ static inline void maps_fifo_run_tile_token(const fifo_tile_plan_t *plan, uint32
 #endif
     for (uint32_t i = 0; i < plan->num_sends; ++i) {
         uint32_t step_start = maps_read_cycle();
-        maps_fifo_issue_send(plan, &plan->sends[i], token, slot, idma_ctrl, eu_ctrl);
+        maps_fifo_issue_send(plan, &plan->sends[i], token, slot);
         maps_trace_duration((const tile_plan_t *)plan, token, slot, "send",
                             plan->sends[i].transition_id,
                             maps_read_cycle() - step_start);
     }
     for (uint32_t i = 0; i < plan->num_l2_writes; ++i) {
         uint32_t step_start = maps_read_cycle();
-        issue_l2_write_token((const tile_plan_t *)plan, &plan->l2_writes[i], token, slot,
-                             idma_ctrl, eu_ctrl);
+        issue_l2_write_token((const tile_plan_t *)plan, &plan->l2_writes[i], token, slot);
         maps_trace_duration((const tile_plan_t *)plan, token, slot, "l2-write", i,
                             maps_read_cycle() - step_start);
     }
@@ -1026,21 +999,17 @@ static inline uint32_t maps_fifo_l2_read_prefetchable(const fifo_tile_plan_t *pl
 /* Submit L2 read `index` of `token` without waiting; 0 if it must be issued
  * blocking instead (layout not one descriptor, or the queue is full). */
 static inline idma_ticket_t maps_fifo_prefetch_l2_read(const fifo_tile_plan_t *plan,
-                                                       uint32_t index, uint32_t token,
-                                                       idma_controller_t *idma_ctrl)
+                                                       uint32_t index, uint32_t token)
 {
     const l2_read_desc_t *read = &plan->l2_reads[index];
     const uint32_t slot = maps_token_slot((const tile_plan_t *)plan, token);
-    const idma_ticket_t ticket = maps_idma_submit_md_to_nd(
-        idma_ctrl, 0u, local_subslice_addr((const tile_plan_t *)plan, &read->dst, slot),
+    const idma_ticket_t ticket = maps_idma_submit_md_to_nd(0u, local_subslice_addr((const tile_plan_t *)plan, &read->dst, slot),
         read->src_l2_addr + token * read->src_l2_token_stride_bytes,
         &read->copy_src, &read->copy_dst, read->dst.elem_bytes);
     return ticket == MAPS_IDMA_UNSUPPORTED_TICKET ? 0u : ticket;
 }
 
-static inline void maps_fifo_run_tile_tokens(const fifo_tile_plan_t *plan, uint32_t num_tokens,
-                                             idma_controller_t *idma_ctrl,
-                                             eu_controller_t *eu_ctrl)
+static inline void maps_fifo_run_tile_tokens(const fifo_tile_plan_t *plan, uint32_t num_tokens)
 {
     uint32_t run_start = maps_read_cycle();
 #ifdef MAPS_EXPERIMENT_TRACE
@@ -1095,15 +1064,15 @@ static inline void maps_fifo_run_tile_tokens(const fifo_tile_plan_t *plan, uint3
 
         /* Token N reuses token N-B's backing storage.  Every DMA still reading
          * that slot must be complete and published before the first overwrite. */
-        maps_fifo_finish_slot_sends(plan, eu_ctrl, &states[slot]);
+        maps_fifo_finish_slot_sends(plan, &states[slot]);
 
         for (uint32_t i = 0; i < plan->num_l2_reads; ++i) {
             uint32_t step_start = maps_read_cycle();
             if (l2_prefetched[i] != 0u)
-                maps_idma_wait_ticket(eu_ctrl, 0u, l2_prefetched[i]);
+                maps_idma_wait_ticket(0u, l2_prefetched[i]);
             else
                 issue_l2_read_token((const tile_plan_t *)plan, &plan->l2_reads[i], token,
-                                    slot, idma_ctrl, eu_ctrl);
+                                    slot);
             l2_prefetched[i] = 0u;
             maps_trace_duration((const tile_plan_t *)plan, token, slot, "l2-read", i,
                                 maps_read_cycle() - step_start);
@@ -1126,12 +1095,10 @@ static inline void maps_fifo_run_tile_tokens(const fifo_tile_plan_t *plan, uint3
                 maps_slice_alias_push(plan->hartid, plan->recvs[i].dst.slice_id, slot,
                                       this_payload[i]);
                 held[num_held++] = plan->recvs[i].producer_idx;
-            } else if (maps_fifo_wait_recv(plan, &plan->recvs[i], token, slot, inplace[i],
-                                           idma_ctrl, eu_ctrl, states))
+            } else if (maps_fifo_wait_recv(plan, &plan->recvs[i], token, slot, inplace[i], states))
                 held[num_held++] = plan->recvs[i].producer_idx;
 #else
-            maps_fifo_wait_recv(plan, &plan->recvs[i], token, slot, 0u,
-                                idma_ctrl, eu_ctrl, states);
+            maps_fifo_wait_recv(plan, &plan->recvs[i], token, slot, 0u, states);
 #endif
             maps_trace_duration((const tile_plan_t *)plan, token, slot, "recv",
                                 plan->recvs[i].transition_id,
@@ -1145,8 +1112,7 @@ static inline void maps_fifo_run_tile_tokens(const fifo_tile_plan_t *plan, uint3
         if (token + 1u < num_tokens && plan->num_token_slots > 1u)
             for (uint32_t i = 0; i < plan->num_l2_reads; ++i)
                 if (l2_prefetchable[i])
-                    l2_prefetched[i] = maps_fifo_prefetch_l2_read(plan, i, token + 1u,
-                                                                  idma_ctrl);
+                    l2_prefetched[i] = maps_fifo_prefetch_l2_read(plan, i, token + 1u);
         background.next = 0u;
         background.next_slot = maps_token_slot((const tile_plan_t *)plan, token + 1u);
         background.next_token_exists = token + 1u < num_tokens;
@@ -1174,8 +1140,7 @@ static inline void maps_fifo_run_tile_tokens(const fifo_tile_plan_t *plan, uint3
         maps_fifo_reap_completed_sends(plan, states);
         for (uint32_t i = 0; i < plan->num_l2_writes; ++i) {
             uint32_t step_start = maps_read_cycle();
-            issue_l2_write_token((const tile_plan_t *)plan, &plan->l2_writes[i], token, slot,
-                                 idma_ctrl, eu_ctrl);
+            issue_l2_write_token((const tile_plan_t *)plan, &plan->l2_writes[i], token, slot);
             maps_trace_duration((const tile_plan_t *)plan, token, slot, "l2-write", i,
                                 maps_read_cycle() - step_start);
         }
@@ -1192,7 +1157,7 @@ static inline void maps_fifo_run_tile_tokens(const fifo_tile_plan_t *plan, uint3
                 maps_fifo_pending_send_t *record =
                     maps_fifo_alloc_pending_send(pending);
                 if (record == 0) {
-                    if (!maps_fifo_finish_one_send(plan, eu_ctrl, states))
+                    if (!maps_fifo_finish_one_send(plan, states))
                         maps_trap();
                     continue;
                 }
@@ -1201,8 +1166,7 @@ static inline void maps_fifo_run_tile_tokens(const fifo_tile_plan_t *plan, uint3
                 maps_fifo_pending_send_t *older = maps_fifo_subring_newest(
                     pending, send->dst_hartid, send->producer_idx, &ahead);
                 int rc = maps_fifo_start_send(
-                    plan, send, token, slot, ahead == 0u ? reserved[i] : 0u, ahead,
-                    idma_ctrl, eu_ctrl, record);
+                    plan, send, token, slot, ahead == 0u ? reserved[i] : 0u, ahead, record);
                 if (rc == FIFO_ASYNC_STARTED) {
                     record->prev_same = older;
                     record->next_same = 0;
@@ -1220,10 +1184,10 @@ static inline void maps_fifo_run_tile_tokens(const fifo_tile_plan_t *plan, uint3
                     /* The generalized asynchronous mover accepts only layouts
                      * representable by one descriptor.  Drain first, then use
                      * the established blocking rank-N mover. */
-                    maps_fifo_finish_all_sends(plan, eu_ctrl, states);
+                    maps_fifo_finish_all_sends(plan, states);
                     uint32_t step_start = maps_read_cycle();
                     maps_fifo_issue_send(
-                        plan, send, token, slot, idma_ctrl, eu_ctrl);
+                        plan, send, token, slot);
                     maps_trace_duration((const tile_plan_t *)plan, token, slot,
                                         "send", send->transition_id,
                                         maps_read_cycle() - step_start);
@@ -1231,12 +1195,12 @@ static inline void maps_fifo_run_tile_tokens(const fifo_tile_plan_t *plan, uint3
                 }
                 if (rc == FIFO_ASYNC_IDMA_FULL) {
                     maps_fifo_reap_completed_sends(plan, states);
-                    if (!maps_fifo_finish_one_send(plan, eu_ctrl, states))
+                    if (!maps_fifo_finish_one_send(plan, states))
                         maps_trap();
                     continue;
                 }
                 if (rc == FIFO_ASYNC_FIFO_FULL) {
-                    maps_fifo_finish_all_sends(plan, eu_ctrl, states);
+                    maps_fifo_finish_all_sends(plan, states);
                     while (fifo_producer_is_full(
                                send->dst_hartid, send->producer_idx))
                         __asm__ volatile("" ::: "memory");
@@ -1255,7 +1219,7 @@ static inline void maps_fifo_run_tile_tokens(const fifo_tile_plan_t *plan, uint3
                plan->hartid, token, maps_read_cycle());
 #endif
     }
-    maps_fifo_finish_all_sends(plan, eu_ctrl, states);
+    maps_fifo_finish_all_sends(plan, states);
 
     maps_trace_duration((const tile_plan_t *)plan, 0u, 0u, "run", num_tokens,
                         maps_read_cycle() - run_start);

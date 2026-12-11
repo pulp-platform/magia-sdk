@@ -256,10 +256,6 @@ static void run_layer(const tvit_layer_t *L)
 
 int main(void)
 {
-    fsync_config_t fsync_cfg;
-    fsync_controller_t fsync_ctrl;
-    eu_config_t eu_cfg;
-    eu_controller_t eu_ctrl;
     unsigned int cyc_compute = 0;
     unsigned int cyc_barrier = 0;
     bool ok = true;
@@ -269,25 +265,14 @@ int main(void)
                TVIT_MAX_LAYERS,
                NUM_HARTS);
 
-    /* Brings up the event unit and Spatz. Must come before eu_fsync_init: it calls
-     * eu_init, which clears the event mask. */
+    /* Brings up the event unit (eu_init clears pending events) and Spatz. */
     kt_spatz_init((uint32_t)&_spatz_binary_start);
 
-    eu_cfg.hartid = HID;
-    eu_ctrl.base  = 0;
-    eu_ctrl.cfg   = &eu_cfg;
-    eu_ctrl.api   = &eu_api;
-    eu_fsync_init(&eu_ctrl, 0);
-
-    fsync_cfg.hartid = HID;
-    fsync_ctrl.base  = 0;
-    fsync_ctrl.cfg   = &fsync_cfg;
-    fsync_ctrl.api   = &fsync_api;
-    fsync_init(&fsync_ctrl);
+    fsync_init();
 
     /* crt0 clears .bss from hart 0 only, so no tile may touch L2 until that is done. */
-    fsync_sync_global(&fsync_ctrl);
-    eu_fsync_wait(&eu_ctrl, WFE);
+    fsync_sync_global();
+    eu_fsync_wait(WFE);
 
     for (uint32_t i = 0; i < TVIT_MAX_LAYERS; i++) {
         const tvit_layer_t *L = &tinyvit_layers[i];
@@ -305,8 +290,8 @@ int main(void)
         t_barrier = perf_get_cycles();
 
         /* Every tile's shard of this layer is in L2 before any tile reads it back. */
-        fsync_sync_global(&fsync_ctrl);
-        eu_fsync_wait(&eu_ctrl, WFE);
+        fsync_sync_global();
+        eu_fsync_wait(WFE);
 
         cyc_compute += t_barrier - t_layer;
         cyc_barrier += perf_get_cycles() - t_barrier;

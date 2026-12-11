@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 set(TEST_NAME group_normalize_fp16_spatz)
-set(KERNEL_DIR ${CMAKE_SOURCE_DIR}/kernels/spatz_fp16/group_normalize)
+set(KERNEL_DIR ${CMAKE_SOURCE_DIR}/kernels/group_normalize/fp16/spatz)
 
 add_spatz_task(
     TEST_NAME ${TEST_NAME}

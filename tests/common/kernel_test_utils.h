@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /*
- * Shared harness for the kernels/spatz_fp16/<op> tests.
+ * Shared harness for the kernels/<op>/fp16/spatz tests.
  *
  * Every one of those kernels splits one dimension over the tiles and writes
  * only its own share of the output, at global indices. Rather than duplicating
@@ -163,16 +163,7 @@ kt_check(const float16 *result, const float16 *golden, uint32_t len, int32_t ulp
  * done by the application: they only run the task and wait for it. */
 static inline void kt_spatz_init(uint32_t spatz_binary_start)
 {
-    eu_config_t eu_cfg;
-    eu_controller_t eu_ctrl;
-
-    eu_cfg.hartid = get_hartid();
-    eu_ctrl.base  = 0;
-    eu_ctrl.cfg   = &eu_cfg;
-    eu_ctrl.api   = &eu_api;
-
-    eu_init(&eu_ctrl);
-    eu_spatz_init(&eu_ctrl, 0);
+    eu_init();
 
     spatz_init(spatz_binary_start);
 }

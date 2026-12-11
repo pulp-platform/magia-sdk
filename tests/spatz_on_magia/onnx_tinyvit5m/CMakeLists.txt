@@ -9,7 +9,7 @@
 # at it (see the comment in any of those shims).
 set(TEST_NAME onnx_tinyvit5m)
 
-set(KERNELS_DIR ${CMAKE_SOURCE_DIR}/kernels/spatz_fp16)
+set(KERNELS_DIR ${CMAKE_SOURCE_DIR}/kernels)
 
 set(TVIT_KERNELS
     conv2dgemm
@@ -27,14 +27,14 @@ set(TVIT_TASK_SOURCES "")
 set(TVIT_KERNEL_SOURCES "")
 set(TVIT_KERNEL_INCLUDES "")
 foreach(K ${TVIT_KERNELS})
-    list(APPEND TVIT_TASK_SOURCES   ${KERNELS_DIR}/${K}/spatz_task/${K}_fp16_spatz_task.c)
-    list(APPEND TVIT_KERNEL_SOURCES ${KERNELS_DIR}/${K}/src/${K}_fp16_spatz.c)
-    list(APPEND TVIT_KERNEL_INCLUDES ${KERNELS_DIR}/${K}/include)
+    list(APPEND TVIT_TASK_SOURCES   ${KERNELS_DIR}/${K}/fp16/spatz/spatz_task/${K}_fp16_spatz_task.c)
+    list(APPEND TVIT_KERNEL_SOURCES ${KERNELS_DIR}/${K}/fp16/spatz/src/${K}_fp16_spatz.c)
+    list(APPEND TVIT_KERNEL_INCLUDES ${KERNELS_DIR}/${K}/fp16/spatz/include)
 endforeach()
 
 # 38 of the 72 Adds broadcast a bias over the last axis, which is a second task in the
 # same kernel directory.
-list(APPEND TVIT_TASK_SOURCES ${KERNELS_DIR}/add/spatz_task/add_bcast_fp16_spatz_task.c)
+list(APPEND TVIT_TASK_SOURCES ${KERNELS_DIR}/add/fp16/spatz/spatz_task/add_bcast_fp16_spatz_task.c)
 
 add_spatz_task(
     TEST_NAME ${TEST_NAME}
