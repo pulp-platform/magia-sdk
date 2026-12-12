@@ -9,7 +9,7 @@
 # Define mappings for tests
 if(SPATZ_TESTS AND PULP_TESTS)
     set(TEST_MAPPINGS
-        magia:magia,spatz_pulp_on_magia
+        magia:magia,spatz_pulp_on_magia,spatz_redmule_pulp_on_magia
     )
 elseif(SPATZ_TESTS)
     set(TEST_MAPPINGS

@@ -1,3 +1,9 @@
 add_subdirectory(hello_spatz_pulp)
 add_subdirectory(multi_task)
 #add_subdirectory(nn_is_bench)
+add_subdirectory(gs_param_activation)
+add_subdirectory(gs_view_clip_transform)
+add_subdirectory(gs_ndc_transform)
+add_subdirectory(gs_covariance3D)
+add_subdirectory(gs_covariance2D)
+
