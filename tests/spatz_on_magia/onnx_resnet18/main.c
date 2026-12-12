@@ -171,7 +171,8 @@ static void run_layer(const rn18_layer_t *L)
         /* One row of numel: the kernel takes rows = shape[0]*shape[1]*shape[2]. */
         uint32_t in_shape[4] = {1, 1, 1, L->numel};
 
-        MAGIA_softmax_fp16_spatz(src0, dst, in_shape);
+        /* Softmax over the last axis: outer = all leading dims, inner = 1. */
+        MAGIA_softmax_fp16_spatz(src0, dst, in_shape[0] * in_shape[1] * in_shape[2], in_shape[3], 1);
         break;
     }
 
@@ -251,6 +252,13 @@ int main(void)
         printf("\n[CV32 (%d)] tail:", HID);
         for (uint32_t i = (L->numel > 8 ? L->numel - 8 : 0); i < L->numel; i++)
             printf(" %04x", kt_bits(y[i]));
+        {
+            /* Whole-tensor check for check_layer.sh: sum of the bit patterns, mod 2^32. */
+            uint32_t sum = 0;
+            for (uint32_t i = 0; i < L->numel; i++)
+                sum += kt_bits(y[i]);
+            printf("\n[CV32 (%d)] bitsum: %08x", HID, sum);
+        }
         printf("\n\n");
     }
 

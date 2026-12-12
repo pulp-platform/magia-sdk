@@ -11,6 +11,8 @@
 #include "group_normalize_fp16_spatz_params.h"
 #include "group_normalize_fp16_spatz_task_bin.h"
 #include "kernel_test_utils.h"
+#include "utils/spatz_recip.h"
+#include "utils/performance_utils.h"
 
 #define CHANNELS 128u
 #define SPATIAL_ELEMENTS 64u
@@ -35,6 +37,7 @@ static int wait_for_spatz(void)
 
 int main(void)
 {
+    perf_init(); /* mcycle is inhibited out of reset on CV32E40P */
     l1_alloc_init();
     group_normalize_fp16_spatz_params_t *params =
         l1_alloc(sizeof(group_normalize_fp16_spatz_params_t));
@@ -75,17 +78,19 @@ int main(void)
     int result = wait_for_spatz();
     uint32_t cycles = read_cycles() - start;
 
-    float stddev;
-    asm volatile("fsqrt.s %0, %1"
-                 : "=f"(stddev)
-                 : "f"((float)*variance + params->epsilon));
-    const float inverse_stddev = 1.0f / stddev;
+    /* Replay the task's arithmetic step by step: inverse_stddev from the same reciprocal and
+     * square-root sequences (no fdiv/fsqrt on Spatz), then FP16 roundings after the subtract,
+     * the normalize multiply, the scale multiply and the bias add. Every operation on two FP16
+     * values is exact in double, so one cast to float16 is one FP16 rounding. */
+    const float16 inverse_stddev = (float16)spatz_recip_f32(
+        spatz_sqrt_f32((float)*variance + params->epsilon));
     bool correct = result == 0;
     for (uint32_t index = 0; index < ELEMENTS; ++index) {
         const uint32_t channel = index / SPATIAL_ELEMENTS;
-        const float16 expected = (float16)(
-            ((float)input[index] - (float)*mean) * inverse_stddev *
-                (float)scale[channel] + (float)bias[channel]);
+        float16 expected = (float16)((double)input[index] - (double)*mean);
+        expected = (float16)((double)expected * (double)inverse_stddev);
+        expected = (float16)((double)expected * (double)scale[channel]);
+        expected = (float16)((double)expected + (double)bias[channel]);
         correct &= kt_bits(output[index]) == kt_bits(expected);
     }
     const bool fast_enough = cycles < MAX_TASK_CYCLES;

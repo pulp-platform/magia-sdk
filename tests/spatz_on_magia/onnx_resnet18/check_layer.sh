@@ -43,12 +43,12 @@ grep -q "MESH_X_TILES $TILES" "$ROOT/targets/magia/include/addr_map/tile_config.
 
 echo "=== running ==="
 OUT=$(PATH="$ROOT/gvsoc_venv/bin:$PATH" "$GVSOC_DIR/install/bin/gvrun" \
-        --target "magia_v4:n_tiles_x=$TILES,n_tiles_y=$TILES,nb_pulp_cores=0" --work-dir "$ROOT/gvsoc_work" \
+        --target "magia_v4:n_tiles_x=$TILES,n_tiles_y=$TILES,nb_pulp_cores=8" --work-dir "$ROOT/gvsoc_work" \
         --param binary="$BUILD/bin/onnx_resnet18" --trace-level=trace run \
         --attr magia_v4/spatz_romfile="$BUILD/bin/bootrom/spatz_init.bin" \
         --trace=kill-module 2>&1)
 
-echo "$OUT" | grep -E "stopped after|head:|tail:" || { echo "$OUT" | tail -20; exit 1; }
+echo "$OUT" | grep -E "stopped after|head:|tail:|bitsum:" || { echo "$OUT" | tail -20; exit 1; }
 
 echo "=== expected ==="
 cd "$TEST_DIR/test_data"
@@ -65,4 +65,5 @@ y = np.load(path).reshape(-1)
 print(f"{os.path.basename(path)} ({y.size} elements)")
 print("head:", " ".join(f"{v:04x}" for v in y[:8].view(np.uint16)))
 print("tail:", " ".join(f"{v:04x}" for v in y[-8:].view(np.uint16)))
+print(f"bitsum: {int(y.view(np.uint16).astype(np.uint64).sum()) & 0xFFFFFFFF:08x}")
 PY

@@ -75,7 +75,8 @@ static void run_token(uint32_t token)
                                 data_at(SLICE_QKV_BIAS_OFFSET), qkv, input_shape,
                                 qkv_shape, 1u, 1u, 1u, 1u, 0u, 0u, 1u, 1);
     layer_barrier();
-    MAGIA_softmax_fp16_spatz(qkv, query, softmax_shape);
+    /* Softmax over the last axis: outer = all leading dims, inner = 1. */
+    MAGIA_softmax_fp16_spatz(qkv, query, softmax_shape[0] * softmax_shape[1] * softmax_shape[2], softmax_shape[3], 1);
     layer_barrier();
     MAGIA_mul_bcast_fp16_spatz(qkv + QUERY_ELEMENTS, query, weighted, 128u, 64u, 0u);
     layer_barrier();

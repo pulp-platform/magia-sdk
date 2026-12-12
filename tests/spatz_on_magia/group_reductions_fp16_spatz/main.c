@@ -12,6 +12,7 @@
 #include "group_reduce_fp16_spatz_params.h"
 #include "group_reductions_fp16_spatz_task_bin.h"
 #include "kernel_test_utils.h"
+#include "utils/performance_utils.h"
 
 #define CHANNELS 128u
 #define SPATIAL_ELEMENTS 64u
@@ -72,6 +73,7 @@ static float16 reference_variance(const float16 *input, uint32_t elements,
 
 int main(void)
 {
+    perf_init(); /* mcycle is inhibited out of reset on CV32E40P */
     l1_alloc_init();
     float16 *input = l1_alloc(ELEMENTS * sizeof(float16));
     float16 *mean = l1_alloc(2u * sizeof(float16));

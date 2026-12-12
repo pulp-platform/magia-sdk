@@ -195,7 +195,8 @@ static void run_layer(const tvit_layer_t *L)
          * shape[3], so the axis-(-1) softmax is passed flattened that way. */
         uint32_t sm_shape[4] = {L->sm_rows, 1, 1, L->sm_len};
 
-        MAGIA_softmax_fp16_spatz(src0, dst, sm_shape);
+        /* Softmax over the last axis: outer = all leading dims, inner = 1. */
+        MAGIA_softmax_fp16_spatz(src0, dst, sm_shape[0] * sm_shape[1] * sm_shape[2], sm_shape[3], 1);
         break;
     }
 
@@ -333,6 +334,13 @@ int main(void)
         printf("\n[CV32 (%d)] tail:", HID);
         for (uint32_t i = (L->numel > 8 ? L->numel - 8 : 0); i < L->numel; i++)
             printf(" %04x", kt_bits(y[i]));
+        {
+            /* Whole-tensor check for check_layer.sh: sum of the bit patterns, mod 2^32. */
+            uint32_t sum = 0;
+            for (uint32_t i = 0; i < L->numel; i++)
+                sum += kt_bits(y[i]);
+            printf("\n[CV32 (%d)] bitsum: %08x", HID, sum);
+        }
         printf("\n\n");
     }
 

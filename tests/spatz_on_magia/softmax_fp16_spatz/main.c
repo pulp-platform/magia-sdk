@@ -45,7 +45,8 @@ static bool run_case(const char *name,
 
     kt_mark_unwritten(Y[HID], out_len);
 
-    MAGIA_softmax_fp16_spatz(X, Y[HID], in_shape);
+    /* Softmax over the last axis: outer = all leading dims, inner = 1. */
+    MAGIA_softmax_fp16_spatz(X, Y[HID], in_shape[0] * in_shape[1] * in_shape[2], in_shape[3], 1);
 
     ok = kt_check(Y[HID], golden, out_len, ULP_TOLL);
     printf("[CV32 (%d)] %s %s\n", HID, name, ok ? "SUCCESS" : "FAILED");

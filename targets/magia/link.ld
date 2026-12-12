@@ -32,11 +32,12 @@ MEMORY
      * 0x8000, leaving the 32 KB up to dataram unused; a test that links several kernels
      * into one Spatz binary does not fit in that. onnx_resnet18 (seven kernels) needed
      * 0x10000, which onnx_mobilevit_v2 (eleven kernels, twelve Spatz tasks) then filled
-     * to 96%, so it is 0x20000 now. Growing it moves dataram up rather than eating into
-     * it: dataram uses well under 1% of its 15.7 MB in every test here, and its end stays
-     * below TEST_END_ADDR (0xccff0000) with 832 KB to spare. */
-    instrram    : ORIGIN = 0xcc000000, LENGTH = 0x20000
-    dataram     : ORIGIN = 0xcc020000, LENGTH = 0xF00000
+     * to 96%, so it became 0x20000; the RTL-safe Spatz tasks (hazard fences, division by
+     * reciprocal) overflowed that by 48 KB, so it is 0x40000 now. Growing it moves dataram
+     * up rather than eating into it: dataram uses well under 1% of its 15.7 MB in every
+     * test here, and its end stays below TEST_END_ADDR (0xccff0000) with 704 KB to spare. */
+    instrram    : ORIGIN = 0xcc000000, LENGTH = 0x40000
+    dataram     : ORIGIN = 0xcc040000, LENGTH = 0xF00000
     stack       : ORIGIN = 0x00010000, LENGTH = 0x0C000   /* CV32/PULP stacks below Spatz [0x1C000, 0x20000) */
 }
 
