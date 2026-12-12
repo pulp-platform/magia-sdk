@@ -10,3 +10,8 @@ add_subdirectory(mesh)
 if(NOT TILES STREQUAL "1")
     add_subdirectory(mgc)
 endif()
+
+add_custom_target(test_maps_operation_indexing ALL
+  COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/run-maps-operation-indexing.sh
+  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+  COMMENT "Running host MAPS operation indexing contract test")
