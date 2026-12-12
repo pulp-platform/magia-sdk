@@ -56,9 +56,13 @@ output is reproducible bit for bit rather than merely close:
 
 import os
 
+import sys
 import numpy as np
 import onnx
 from onnx import numpy_helper, shape_inference
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "common"))
+import spatz_numerics as sn  # noqa: E402  (bit-exact Spatz division/sqrt sequences)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEST_DIR = os.path.dirname(HERE)
@@ -73,10 +77,8 @@ SEED = 20260728
 COEF = np.float16(1486.0)
 BIAS = np.float16(15360.0)
 
-# VLMAX at e16/m8, i.e. how many elements share a lane accumulator. The magia_v3 GVSoC
-# model gives its Spatz VLEN = 512 (gvsoc_work/gvsoc_config.json), so 512/16 * 8 = 256 -
-# NOT the 128 that cmake/spatz_config.cmake's (unused) SPATZ_VLEN = 256 would suggest.
-VLMAX = 256
+# VLMAX at e16/m8, from the Spatz VLEN (see tests/common/spatz_numerics.py).
+VLMAX = sn.VLMAX_E16_M8
 
 # Ops the driver knows about; must match rn18_op_t in the generated header.
 OPS = {
@@ -179,7 +181,7 @@ def gap_fp16_exact(X):
         acc += flat[:, i].astype(np.float64)
         acc = acc.astype(np.float16).astype(np.float64)
 
-    return (acc.astype(np.float16) / np.float16(h * w)).astype(np.float16).reshape(n, c, 1, 1)
+    return sn.div_f16(acc.astype(np.float16), np.float16(h * w)).reshape(n, c, 1, 1)
 
 
 def fastexp_fp16(v):
@@ -214,7 +216,7 @@ def softmax_fp16_exact(rows):
         for v in lanes:
             acc = (acc + v).astype(np.float16)
 
-        G[r] = (e / acc).astype(np.float16)
+        G[r] = sn.vfdiv_vf(e, acc)  # SPATZ_VFDIV_VF
 
     return G
 

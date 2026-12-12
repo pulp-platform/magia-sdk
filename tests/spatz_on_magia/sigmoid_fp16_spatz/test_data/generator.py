@@ -4,38 +4,37 @@
 
 """Input data and golden model for the FP16 Spatz sigmoid kernel test.
 
-The kernel does not evaluate a true sigmoid: it uses a Schraudolph-style fast
-exp, i.e. exp(-x) ~ bitcast_fp16(uint(COEF * -x + BIAS)) with COEF = 2^10/ln2
-and BIAS = 15 * 2^10, then 1 / (1 + that). The golden model replays exactly that
-sequence in FP16 - including each intermediate rounding and the truncating
-float-to-unsigned conversion - so the test can be bit-exact and pins the
-approximation instead of tolerating it. The deviation from a true sigmoid is
-reported below when regenerating, and is a property of the kernel, not an error.
+The kernel does not evaluate a true sigmoid. It computes the numerically stable form
+e^min(x,0) / (1 + e^-|x|), with both exponentials from a Schraudolph-style fast exp,
+exp(z) ~ bitcast_fp16(uint(COEF * z + BIAS)) with COEF = 2^10/ln2 and BIAS = 15 * 2^10,
+and the division from SPATZ_VFDIV_VV (Spatz has no divider). The golden model replays
+exactly that sequence in FP16 - each intermediate rounding, the truncating
+float-to-unsigned conversion and the reciprocal's Newton steps (tests/common/
+spatz_numerics.py) - so the test is bit-exact and pins the approximation instead of
+tolerating it. The deviation from a true sigmoid is reported when regenerating; it is a
+property of the kernel, not an error.
 
-That fast exp is only usable over a limited input range, and the inputs here are
-chosen to straddle both ends of it. COEF * -x + BIAS has to stay a positive
-finite FP16: beyond -x = 11.09 it crosses 32768 and the reinterpreted "exp"
-comes back negative, and beyond -x = 34 the truncating conversion saturates to
-0xFFFF, which is an FP16 NaN. So the kernel clamps x at MIN = -11 first, which
-caps the result at sigmoid(-11) = 1.7e-5 - an absolute error two orders below
-the fast exp's own deviation. The SENTINELS below sit on both sides of both
-thresholds; without the clamp the last of them turn the output into NaN, which
-is what mobilevit_v2 (sigmoid inputs down to -898) ran into.
+Both exp arguments are non-positive, so COEF * z + BIAS never exceeds BIAS: the fast exp
+cannot overflow or come back negative, which the old 1 / (1 + e^-x) form did beyond
+x = -11.09 (MobileViT-v2 feeds it inputs down to -898). The SENTINELS below sit on both
+sides of where that form broke, and of the point where the conversion saturates to 0.
 """
 
 import os
+import sys
 
 import numpy as np
 
-LEN  = 902
-COEF = np.float16(1477.0)
-BIAS = np.float16(15360.0)
-MIN  = np.float16(-11.0)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "common"))
+import spatz_numerics as sn  # noqa: E402  (bit-exact Spatz division/sqrt sequences)
 
-# Straddle the sign-flip threshold (-11.09) and the NaN threshold (-34), and go well
-# past both. Placed at the front of X, which is hart 0's shard at every mesh size.
+LEN = 902
+
+# Straddle the old form's sign-flip (-11.09) and NaN (-34) thresholds, and go well past
+# both, on either side of zero. Placed at the front of X, which is hart 0's shard at
+# every mesh size.
 SENTINELS = [-1000.0, -898.0, -64.0, -34.5, -34.0, -33.0, -11.5, -11.09, -11.0,
-             -10.9, -8.0, 0.0, 8.0, 900.0]
+             -10.9, -8.0, 0.0, 8.0, 11.09, 34.0, 900.0]
 
 def fmt(x):
     t = f"{float(x):.9g}"
@@ -72,55 +71,25 @@ def close_data(f):
     f.close()
 
 
-def sigmoid_kernel_model(X, clamp=True):
-    """vfmax.vf / vfsgnjn / vfmul.vf / vfadd.vf / vfcvt.rtz.xu.f.v / vfadd.vf / vfdiv.vv
-
-    The clamp only bounds x from below, so a large positive x still overflows
-    COEF * -x to -Inf. That is the harmless direction: the conversion saturates a
-    negative operand to 0, exp comes out 0 and the result is 1, which is the right
-    answer. numpy raises on those overflows all the same, so they are silenced -
-    as are the ones the clamp=False model raises on purpose.
-    """
-    with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
-        if clamp:
-            X = np.maximum(X.astype(np.float16), MIN).astype(np.float16)
-        neg = (-X).astype(np.float16)
-        t = (neg * COEF).astype(np.float16)
-        t = (t + BIAS).astype(np.float16)
-        u = np.trunc(t.astype(np.float64))
-        u = np.clip(u, 0, 65535).astype(np.uint16)
-        approx_exp = u.view(np.float16)
-        den = (np.float16(1.0) + approx_exp).astype(np.float16)
-        return (np.float16(1.0) / den).astype(np.float16)
-
-
 def main():
     rng = np.random.default_rng(0)
 
     X = rng.uniform(-40.0, 40.0, LEN).astype(np.float16)
     X[: len(SENTINELS)] = np.asarray(SENTINELS, dtype=np.float16)
 
-    G = sigmoid_kernel_model(X)
+    G = sn.sigmoid16(X)
 
-    # Only where the clamp is not what decides the answer, i.e. where the fast exp is
-    # actually being measured against the function it approximates.
-    live = X >= MIN
-    true_sigmoid = 1.0 / (1.0 + np.exp(-X[live].astype(np.float64)))
-    max_dev = np.max(np.abs(G[live].astype(np.float64) - true_sigmoid))
-
-    # What the kernel did before the clamp existed.
-    unclamped = sigmoid_kernel_model(X, clamp=False).astype(np.float64)
-    n_nan = int(np.isnan(unclamped).sum())
-    n_bad = int(np.sum(~np.isfinite(unclamped) | (unclamped < 0)))
+    with np.errstate(over="ignore"):
+        true_sigmoid = 1.0 / (1.0 + np.exp(-X.astype(np.float64)))
+    max_dev = np.max(np.abs(G.astype(np.float64) - true_sigmoid))
+    assert np.all(np.isfinite(G)) and np.all(G >= 0) and np.all(G <= 1)
 
     f = open_data({"VEC_LEN": LEN, "OUT_LEN": LEN, "ULP_TOLL": 0})
     emit(f, "X", X)
     emit(f, "G", G)
     close_data(f)
-    print(f"data.h generated [LEN:{LEN}] - kernel deviates from true sigmoid by up to "
-          f"{max_dev:.4f} over the {int(live.sum())} unclamped inputs")
-    print(f"without the clamp, {n_nan} of the {LEN} inputs would give NaN "
-          f"and {n_bad} a NaN or a negative 'probability'")
+    print(f"data.h generated [LEN:{LEN}] - kernel deviates from the true sigmoid by up to "
+          f"{max_dev:.4f}")
 
 
 if __name__ == "__main__":

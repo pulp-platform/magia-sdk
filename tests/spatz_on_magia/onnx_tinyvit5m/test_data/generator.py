@@ -95,9 +95,13 @@ output is reproducible bit for bit rather than merely close:
 
 import os
 
+import sys
 import numpy as np
 import onnx
 from onnx import numpy_helper, shape_inference
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "common"))
+import spatz_numerics as sn  # noqa: E402  (bit-exact Spatz division/sqrt sequences)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEST_DIR = os.path.dirname(HERE)
@@ -119,8 +123,8 @@ GELU_C1 = np.float16(0.797884561)  # sqrt(2/pi)
 GELU_TMIN = np.float16(-5.0)
 GELU_TMAX = np.float16(5.0)
 
-# VLMAX at e16/m8: the magia_v3 GVSoC model gives Spatz VLEN = 512, so 512/16 * 8.
-VLMAX = 256
+# VLMAX at e16/m8, from the Spatz VLEN (see tests/common/spatz_numerics.py).
+VLMAX = sn.VLMAX_E16_M8
 
 # Broadcast modes, from add_bcast_fp16_spatz_params.h
 ADD_BCAST_ROW = 0
@@ -266,7 +270,7 @@ def gelu_fp16_exact(X):
 
         den = (e + np.float16(1.0)).astype(np.float16)
         num = (e - np.float16(1.0)).astype(np.float16)
-        th = (num / den).astype(np.float16)
+        th = sn.vfdiv_vv(num, den)  # SPATZ_VFDIV_VV
 
         r = (th + np.float16(1.0)).astype(np.float16)
         r = (r * x).astype(np.float16)
@@ -285,7 +289,7 @@ def softmax_fp16_exact(rows):
 
     s = lane_fold_rows(e)
 
-    return (e / s[:, None]).astype(np.float16)
+    return sn.vfdiv_vf(e, s[:, None])  # SPATZ_VFDIV_VF, per row
 
 
 def stat_scale(n):
@@ -304,8 +308,8 @@ def layernorm_fp16_exact(X, scale, bias, eps):
 
     sh = stat_scale(w_len)
     inv_sh = np.float16(1.0 / sh)  # exact: sh is a power of two
-    sh_over_n = np.float32(sh) / np.float32(w_len)
-    sh2_over_n = (np.float32(sh) * np.float32(sh)) / np.float32(w_len)
+    sh_over_n = sn.div_f32(np.float32(sh), np.float32(w_len))  # spatz_div_f32
+    sh2_over_n = sn.div_f32(np.float32(sh) * np.float32(sh), np.float32(w_len))
     eps16 = np.float16(eps)
 
     s = lane_fold_rows((X * inv_sh).astype(np.float16))
@@ -316,7 +320,7 @@ def layernorm_fp16_exact(X, scale, bias, eps):
     ss = lane_fold_rows((ds * ds).astype(np.float16))
     var = ss.astype(np.float32) * sh2_over_n
 
-    denom = (np.float32(1.0) / np.sqrt(var + np.float32(eps16))).astype(np.float16)
+    denom = (sn.recip_f32(sn.sqrt_f32(var + np.float32(eps16)))).astype(np.float16)
 
     norm = (d * denom[:, None]).astype(np.float16)
     return ((norm * scale).astype(np.float16) + bias).astype(np.float16)
@@ -332,7 +336,7 @@ def gap_fp16_exact(X):
         acc += flat[:, i].astype(np.float64)
         acc = acc.astype(np.float16).astype(np.float64)
 
-    return (acc.astype(np.float16) / np.float16(h * w)).astype(np.float16).reshape(n, c, 1, 1)
+    return sn.div_f16(acc.astype(np.float16), np.float16(h * w)).reshape(n, c, 1, 1)
 
 
 # --- blob and header emission -------------------------------------------------

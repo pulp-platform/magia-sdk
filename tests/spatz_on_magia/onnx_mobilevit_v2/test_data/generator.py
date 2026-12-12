@@ -79,9 +79,13 @@ output is reproducible bit for bit rather than merely close:
 
 import os
 
+import sys
 import numpy as np
 import onnx
 from onnx import numpy_helper, shape_inference
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "common"))
+import spatz_numerics as sn  # noqa: E402  (bit-exact Spatz division/sqrt sequences)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEST_DIR = os.path.dirname(HERE)
@@ -98,8 +102,8 @@ SOFTMAX_COEF = np.float16(1486.0)
 FASTEXP_BIAS = np.float16(15360.0)
 SIGMOID_MIN = np.float16(-11.0)
 
-# VLMAX at e16/m8: the magia_v3 GVSoC model gives Spatz VLEN = 512, so 512/16 * 8.
-VLMAX = 256
+# VLMAX at e16/m8, from the Spatz VLEN (see tests/common/spatz_numerics.py).
+VLMAX = sn.VLMAX_E16_M8
 
 # Broadcast modes, from mul_bcast_fp16_spatz_params.h
 MUL_BCAST_ROW = 0
@@ -212,14 +216,8 @@ def conv_fp16_exact(X, W, B, kh, kw, sh, sw, ph, pw, h_out, w_out, group):
 
 
 def sigmoid_fp16_exact(X):
-    """vfmax.vf against MIN, vfsgnjn, then the fast exp and 1/(1+e)."""
-    with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
-        x = np.maximum(X.astype(np.float16), SIGMOID_MIN).astype(np.float16)
-        t = ((-x).astype(np.float16) * SIGMOID_COEF).astype(np.float16)
-        t = (t + FASTEXP_BIAS).astype(np.float16)
-        u = np.clip(np.trunc(t.astype(np.float64)), 0, 65535).astype(np.uint16)
-        e = u.view(np.float16)
-        return (np.float16(1.0) / (np.float16(1.0) + e).astype(np.float16)).astype(np.float16)
+    """main's stable sigmoid: e^min(x,0) / (1 + e^-|x|), fast exps, SPATZ_VFDIV_VV."""
+    return sn.sigmoid16(X)
 
 
 def softmax_fp16_exact(rows):
@@ -234,7 +232,7 @@ def softmax_fp16_exact(rows):
         u = np.clip(np.trunc(t.astype(np.float64)), 0, 65535).astype(np.uint16)
         e = u.view(np.float16)
 
-        G[r] = (e / lane_fold(e)).astype(np.float16)
+        G[r] = sn.vfdiv_vf(e, lane_fold(e))  # SPATZ_VFDIV_VF
 
     return G
 
@@ -254,8 +252,8 @@ def groupnorm_fp16_exact(X, scale, bias, num_groups, eps):
 
     sh = stat_scale(npg)
     inv_sh = np.float16(1.0 / sh)
-    sh_over_n = np.float32(sh) / np.float32(npg)
-    sh2_over_n = (np.float32(sh) * np.float32(sh)) / np.float32(npg)
+    sh_over_n = sn.div_f32(np.float32(sh), np.float32(npg))  # spatz_div_f32
+    sh2_over_n = sn.div_f32(np.float32(sh) * np.float32(sh), np.float32(npg))
     eps16 = np.float16(eps)
 
     G = np.zeros_like(X)
@@ -271,7 +269,7 @@ def groupnorm_fp16_exact(X, scale, bias, num_groups, eps):
             ss = lane_fold((((d * inv_sh).astype(np.float16)) ** 2).astype(np.float16))
             var = np.float32(ss) * sh2_over_n
 
-            denom = np.float16(np.float32(1.0) / np.sqrt(var + np.float32(eps16)))
+            denom = np.float16(sn.recip_f32(sn.sqrt_f32(var + np.float32(eps16))))
 
             norm = (d * denom).astype(np.float16).reshape(c_per_g, h, w)
             for ci in range(c_per_g):
@@ -284,17 +282,15 @@ def groupnorm_fp16_exact(X, scale, bias, num_groups, eps):
 
 
 def reducesum_last_fp16_exact(X):
-    """inner_dim == 1, so the kernel's scalar path: ascending FP16 adds per row."""
-    rows = X.reshape(-1, X.shape[-1])
-    out = np.zeros(rows.shape[0], dtype=np.float16)
+    """inner_dim == 1, so the kernel's scalar path: an FP32 accumulator seeded with the first
+    element, ascending FP32 adds per row, one rounding to FP16 at the end (the MAPS
+    association, since 77baa7e6; the vector path's vfwadd.wv does the same per element)."""
+    rows = X.reshape(-1, X.shape[-1]).astype(np.float32)
+    acc = rows[:, 0].copy()
+    for i in range(1, rows.shape[1]):
+        acc = (acc + rows[:, i]).astype(np.float32)
 
-    for r in range(rows.shape[0]):
-        acc = np.float16(0.0)
-        for v in rows[r]:
-            acc = (acc + v).astype(np.float16)
-        out[r] = acc
-
-    return out.reshape(X.shape[:-1] + (1,))
+    return acc.astype(np.float16).reshape(X.shape[:-1] + (1,))
 
 
 def gap_fp16_exact(X):
@@ -307,7 +303,7 @@ def gap_fp16_exact(X):
         acc += flat[:, i].astype(np.float64)
         acc = acc.astype(np.float16).astype(np.float64)
 
-    return (acc.astype(np.float16) / np.float16(h * w)).astype(np.float16).reshape(n, c, 1, 1)
+    return sn.div_f16(acc.astype(np.float16), np.float16(h * w)).reshape(n, c, 1, 1)
 
 
 # --- blob and header emission -------------------------------------------------

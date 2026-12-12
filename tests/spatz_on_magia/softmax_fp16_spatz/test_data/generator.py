@@ -28,11 +28,14 @@ Two cases:
 
 import os
 
+import sys
 import numpy as np
 
-# VLMAX at e16/m8 is 256, not 128: the magia_v3 GVSoC model gives Spatz VLEN = 512,
-# whatever cmake/spatz_config.cmake's (unused) SPATZ_VLEN says.
-VLMAX = 256
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "common"))
+import spatz_numerics as sn  # noqa: E402  (bit-exact Spatz division/sqrt sequences)
+
+# VLMAX at e16/m8, from the Spatz VLEN (see tests/common/spatz_numerics.py).
+VLMAX = sn.VLMAX_E16_M8
 
 # tag, N, C, H, W
 CASES = [
@@ -120,7 +123,7 @@ def main():
         for r in range(rows.shape[0]):
             row = rows[r]
             e = approx_exp((row - row.max()).astype(np.float16))
-            G[r] = (e / row_sum(e)).astype(np.float16)
+            G[r] = sn.vfdiv_vf(e, row_sum(e))  # SPATZ_VFDIV_VF
 
         r64 = rows.astype(np.float64)
         true_sm = np.exp(r64 - r64.max(axis=1, keepdims=True))

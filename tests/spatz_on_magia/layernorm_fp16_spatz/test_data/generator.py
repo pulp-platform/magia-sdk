@@ -34,14 +34,14 @@ Three cases:
 
 import os
 
+import sys
 import numpy as np
 
-# VLMAX at e16/m8, i.e. how many elements share a lane accumulator. The magia_v3 GVSoC
-# model gives its Spatz VLEN = 512 (gvsoc_work/gvsoc_config.json), so 512/16 * 8 = 256 -
-# NOT the 128 that cmake/spatz_config.cmake's SPATZ_VLEN = 256 would suggest. That macro
-# is not read by any kernel, so it does not make the hardware agree with it; vsetvli is
-# the only thing that decides, and it says 256.
-VLMAX = 256
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "common"))
+import spatz_numerics as sn  # noqa: E402  (bit-exact Spatz division/sqrt sequences)
+
+# VLMAX at e16/m8, from the Spatz VLEN (see tests/common/spatz_numerics.py).
+VLMAX = sn.VLMAX_E16_M8
 
 EPS = 0.001
 
@@ -120,8 +120,8 @@ def layernorm_kernel_model(X, scale, bias, eps16):
 
     sh = stat_scale(w_len)
     inv_sh = np.float16(1.0 / sh)  # exact: sh is a power of two
-    sh_over_n = np.float32(sh) / np.float32(w_len)
-    sh2_over_n = (np.float32(sh) * np.float32(sh)) / np.float32(w_len)
+    sh_over_n = sn.div_f32(np.float32(sh), np.float32(w_len))  # spatz_div_f32
+    sh2_over_n = sn.div_f32(np.float32(sh) * np.float32(sh), np.float32(w_len))
 
     G = np.zeros_like(X)
 
@@ -138,7 +138,7 @@ def layernorm_kernel_model(X, scale, bias, eps16):
         ss = lane_fold((ds * ds).astype(np.float16))
         var = np.float32(ss) * sh2_over_n
 
-        denom = np.float16(np.float32(1.0) / np.sqrt(var + np.float32(eps16)))
+        denom = np.float16(sn.recip_f32(sn.sqrt_f32(var + np.float32(eps16))))
 
         norm = (d * denom).astype(np.float16)
         G[r] = ((norm * scale).astype(np.float16) + bias).astype(np.float16)

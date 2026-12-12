@@ -7,7 +7,7 @@
 The kernel sums each channel with an *ordered* reduction (vfredosum) and then
 divides by H*W in FP16, so the golden model sums in the same order with FP16
 rounding at every step and the results must be exact. H*W stays below VLMAX
-(256 @ e16/m8, VLEN = 512) so that the kernel takes a single vector chunk.
+(128 @ e16/m8, VLEN = 256) so that the kernel takes a single vector chunk.
 
 NOTE: H*W is deliberately ODD here. Channel i is read from src + i*H*W, so with an odd
 H*W every other channel starts on a 2-byte address, and the Spatz VLSU corrupts vector
@@ -18,7 +18,11 @@ Set IN_H/IN_W to an even product to exercise only the vector path.
 
 import os
 
+import sys
 import numpy as np
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "common"))
+import spatz_numerics as sn  # noqa: E402  (bit-exact Spatz division/sqrt sequences)
 
 IN_N = 2
 IN_C = 9
@@ -71,7 +75,7 @@ def main():
         acc = np.float16(0.0)
         for v in flat[c]:                # vfredosum: ascending, FP16 each step
             acc = (acc + v).astype(np.float16)
-        G[c] = (acc / np.float16(IN_H * IN_W)).astype(np.float16)
+        G[c] = sn.div_f16(acc, np.float16(IN_H * IN_W))  # spatz_div_f16
 
     f = open_data({"IN_N": IN_N, "IN_C": IN_C, "IN_H": IN_H, "IN_W": IN_W,
                    "OUT_LEN": IN_N * IN_C, "ULP_TOLL": 0})

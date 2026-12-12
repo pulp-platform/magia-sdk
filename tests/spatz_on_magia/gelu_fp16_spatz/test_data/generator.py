@@ -31,7 +31,11 @@ split and the vector loop tail are exercised.
 
 import os
 
+import sys
 import numpy as np
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "common"))
+import spatz_numerics as sn  # noqa: E402  (bit-exact Spatz division/sqrt sequences)
 
 LEN = 902
 
@@ -116,7 +120,7 @@ def gelu_kernel_model(X):
 
         den = (e + ONE).astype(np.float16)
         num = (e - ONE).astype(np.float16)
-        th = (num / den).astype(np.float16)
+        th = sn.vfdiv_vv(num, den)  # SPATZ_VFDIV_VV
 
         r = (th + ONE).astype(np.float16)
         r = (r * X).astype(np.float16)
