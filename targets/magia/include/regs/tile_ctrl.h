@@ -158,14 +158,20 @@
 // IDMA Register Addresses
 //=============================================================================
 
+/**
+ * @brief Number of per-id status/next-id/done-id registers (iDMA reg32_3d MaxNumStreams).
+ * Valid slot ids for IDMA_STATUS_ADDR(), IDMA_NEXT_ID_ADDR() and IDMA_DONE_ID_ADDR() are
+ * 0 .. IDMA_MAX_STREAMS-1.
+ */
+#define IDMA_MAX_STREAMS              (2)
 #define IDMA_CONF_OFFSET              (0x00) ///< Configuration register.
 #define IDMA_STATUS_OFFSET            (0x04) ///< First status register (one per id, 4-byte stride).
 /** @brief First next-id register (one per id, 4-byte stride). */
-#define IDMA_NEXT_ID_OFFSET           (0x44)
+#define IDMA_NEXT_ID_OFFSET           (0x0C)
 /** @brief First done-id register (one per id, 4-byte stride). */
-#define IDMA_DONE_ID_OFFSET           (0x84)
-#define IDMA_MULTICAST_MASK_OFFSET    (0xC4)  ///< Multicast mask register.
-#define IDMA_COLLECTIVE_SEL_OFFSET    (0xC8)  ///< Collective operation select register.
+#define IDMA_DONE_ID_OFFSET           (0x14)
+#define IDMA_MULTICAST_MASK_OFFSET    (0x1C)  ///< Multicast mask register (iDMA user_high).
+#define IDMA_COLLECTIVE_SEL_OFFSET    (0x20)  ///< Collective operation select register (iDMA user_low).
 #define IDMA_DST_ADDR_LOW_OFFSET      (0xD0)  ///< Destination address (low word).
 #define IDMA_SRC_ADDR_LOW_OFFSET      (0xD8)  ///< Source address (low word).
 #define IDMA_LENGTH_LOW_OFFSET        (0xE0)  ///< Transfer length in bytes (low word).
