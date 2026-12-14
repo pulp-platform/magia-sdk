@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 add_subdirectory(add_fp16_spatz)
+add_subdirectory(binary_bcast_fp16_spatz)
 add_subdirectory(relu_fp16_spatz)
 add_subdirectory(conv2d_fp16_spatz)
 add_subdirectory(conv2dgemm_fp16_spatz)
