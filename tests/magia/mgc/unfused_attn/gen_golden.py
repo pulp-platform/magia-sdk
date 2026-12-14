@@ -25,8 +25,11 @@ import sys
 import numpy as np
 import torch
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'mm_generator'))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'mesh', 'mm_generator'))
+sys.path.insert(0, os.path.join(HERE, '..', '..', '..', 'common'))
 from bittrue import matrix_multiply_with_bittrue_fma, write_fp16_array  # noqa: E402
+import spatz_numerics as sn  # noqa: E402
 
 parser = argparse.ArgumentParser("Unfused attention test")
 parser.add_argument('--s_size', type=int, default=1024)  # SEQ_LENGTH
@@ -36,7 +39,8 @@ parser.add_argument('--seed', type=int, default=42)
 args = parser.parse_args()
 
 s_size, p_size, r = args.s_size, args.p_size, args.qk_range
-LANES = 128  # VLEN 512 at e32 m8: one fp32 partial sum per lane
+# softmax_rows sums in fp32 at e32/m8, fed by e16/m4 chunks: one partial per lane, VLEN / 4
+LANES = sn.VLMAX_E16_M4
 
 # same draws as flat_attn.py
 torch.manual_seed(args.seed)
@@ -81,7 +85,7 @@ ref = np.exp(ref - ref.max(axis=1, keepdims=True))
 ref = (ref / ref.sum(axis=1, keepdims=True)) @ V.astype(np.float64)
 print("Max abs error w.r.t. float64 reference: ", np.abs(O.astype(np.float64) - ref).max())
 
-inc_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'include')
+inc_path = os.path.join(HERE, 'include')
 os.makedirs(inc_path, exist_ok=True)
 with open(os.path.join(inc_path, 'test.h'), 'w') as f:
     f.write('// Copyright 2026 ETH Zurich, University of Bologna and Fondazione Chips-IT.\n'
