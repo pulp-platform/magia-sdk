@@ -69,7 +69,8 @@ output is reproducible bit for bit rather than merely close:
   Mul      one FP16 multiply per element, including the two broadcast forms.
   Add      vfadd. Relu: vfmax against zero.
   ReduceSum
-           inner_dim is 1 here, so the kernel takes its scalar path: ascending FP16 adds.
+           inner_dim is 1 here, so the kernel takes its scalar path: an FP32 accumulator,
+           ascending adds, one rounding to FP16 (the vector path rounds the same way).
   Transpose
            pure data movement.
   GlobalAveragePool
@@ -284,7 +285,7 @@ def groupnorm_fp16_exact(X, scale, bias, num_groups, eps):
 def reducesum_last_fp16_exact(X):
     """inner_dim == 1, so the kernel's scalar path: an FP32 accumulator seeded with the first
     element, ascending FP32 adds per row, one rounding to FP16 at the end (the MAPS
-    association, since 77baa7e6; the vector path's vfwadd.wv does the same per element)."""
+    association, since 77baa7e6; the vector path's vfwadd.wv chain does the same per lane)."""
     rows = X.reshape(-1, X.shape[-1]).astype(np.float32)
     acc = rows[:, 0].copy()
     for i in range(1, rows.shape[1]):

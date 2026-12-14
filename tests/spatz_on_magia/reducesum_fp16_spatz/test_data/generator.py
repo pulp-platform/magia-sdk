@@ -6,26 +6,29 @@
 
 Reduces the middle axis of an outer x reduce x inner view. The kernel matches
 MAPS's scalar implementation: each output accumulator is FP32, traverses rows
-in ascending order, and rounds to FP16 only at the final store. INNER stays
-below VLMAX so the test also covers a complete vector chunk.
+in ascending order, and rounds to FP16 only at the final store. Both the vector
+path and the scalar fallback round that way, so one golden model covers both.
+
+Two cases, one per path:
+
+  case 0 (18 x 5 x 17): the innermost (contiguous) dimension is deliberately ODD.
+      The Spatz VLSU corrupts vector accesses to addresses that are not 4-byte
+      aligned, and an odd inner length puts every other row on a 2-byte address,
+      so the kernel's alignment guard sends this shape to its scalar fallback.
+      Without that guard this configuration is wrong on most elements.
+  case 1 (18 x 32 x 150): even inner length, so the vector path. 150 is two full
+      e16/m4 chunks plus a tail (VLMAX 64 at VLEN 256), and an even REDUCE_DIM
+      exercises the odd leftover of the kernel's two-row unrolled loop. 32 rows
+      are enough that FP16 accumulation would miss the golden on most outputs;
+      the generator prints how many.
 """
-
-# NOTE: the innermost (contiguous) dimension is deliberately ODD here. The Spatz
-# VLSU corrupts vector accesses to addresses that are not 4-byte aligned, and an odd
-# inner length makes every other row - and half of the accumulating loads - land on
-# a 2-byte address, so this shape exercises the kernel's alignment guard and its
-# scalar fallback. Without that guard this configuration is wrong on most elements.
-
-# Set INNER to 16 to make every access aligned and exercise the vector path
-# instead of the fallback.
 
 import os
 
 import numpy as np
 
-OUTER  = 18
-REDUCE = 5
-INNER  = 17
+CASES = [(18, 5, 17), (18, 32, 150)]   # (outer, reduce, inner)
+
 
 def fmt(x):
     t = f"{float(x):.9g}"
@@ -62,24 +65,44 @@ def close_data(f):
     f.close()
 
 
+def golden(X):
+    """FP32 accumulator seeded with row 0, ascending adds, one rounding to FP16."""
+    acc = X[:, 0].astype(np.float32)
+    for r in range(1, X.shape[1]):       # same order as MAPS's scalar loop
+        acc = acc + X[:, r].astype(np.float32)
+    return acc.astype(np.float16)
+
+
+def fp16_accumulated(X):
+    acc = X[:, 0].copy()
+    for r in range(1, X.shape[1]):
+        acc = (acc + X[:, r]).astype(np.float16)
+    return acc
+
+
 def main():
     rng = np.random.default_rng(0)
 
-    X = rng.uniform(-2.0, 2.0, (OUTER, REDUCE, INNER)).astype(np.float16)
+    defines = {"NUM_CASES": len(CASES), "ULP_TOLL": 0}
+    arrays = []
+    max_out = 0
+    for c, (outer, reduce, inner) in enumerate(CASES):
+        X = rng.uniform(-2.0, 2.0, (outer, reduce, inner)).astype(np.float16)
+        G = golden(X)
+        diff = int(np.count_nonzero(fp16_accumulated(X) != G))
+        print(f"case {c} [{outer}x{reduce}x{inner}]: FP16 accumulation would miss "
+              f"{diff}/{G.size} outputs")
+        defines.update({f"OUTER_DIM_{c}": outer, f"REDUCE_DIM_{c}": reduce,
+                        f"INNER_DIM_{c}": inner, f"OUT_LEN_{c}": outer * inner})
+        arrays += [(f"X{c}", X), (f"G{c}", G)]
+        max_out = max(max_out, outer * inner)
+    defines["MAX_OUT_LEN"] = max_out
 
-    G = np.zeros((OUTER, INNER), dtype=np.float16)
-    for o in range(OUTER):
-        acc = X[o, 0].astype(np.float32)
-        for r in range(1, REDUCE):       # same order as MAPS's scalar loop
-            acc = acc + X[o, r].astype(np.float32)
-        G[o] = acc.astype(np.float16)
-
-    f = open_data({"OUTER_DIM": OUTER, "REDUCE_DIM": REDUCE, "INNER_DIM": INNER,
-                   "OUT_LEN": OUTER * INNER, "ULP_TOLL": 0})
-    emit(f, "X", X)
-    emit(f, "G", G)
+    f = open_data(defines)
+    for name, arr in arrays:
+        emit(f, name, arr)
     close_data(f)
-    print(f"data.h generated [{OUTER}x{REDUCE}x{INNER}]")
+    print("data.h generated")
 
 
 if __name__ == "__main__":
