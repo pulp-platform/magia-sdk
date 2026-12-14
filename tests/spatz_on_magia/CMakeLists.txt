@@ -24,9 +24,9 @@ add_subdirectory(transpose_fp16_spatz)
 add_subdirectory(hello_spatz)
 add_subdirectory(fft_fs)
 # Whole-network tests .incbin a weights+goldens blob that generator.py writes into the
-# test's test_data/ from an ONNX model; neither is committed (megabytes, and reproducible).
-# Skip the test where the blob has not been generated - a clean clone, CI - instead of
-# failing the whole build on a missing .incbin input.
+# test's test_data/ from the committed ONNX model. The blob is megabytes and reproducible,
+# so it is gitignored. Skip the test where it has not been generated - a clean clone, CI -
+# instead of failing the whole build on a missing .incbin input.
 function(add_network_test DIR BLOB)
     if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${DIR}/test_data/${BLOB})
         add_subdirectory(${DIR})
