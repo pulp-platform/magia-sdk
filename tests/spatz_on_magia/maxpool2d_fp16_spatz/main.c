@@ -43,17 +43,16 @@ static bool run_case(const char *name,
 {
     uint32_t in_shape[4]  = {IN_N, IN_C, IN_H, IN_W};
     uint32_t out_shape[4] = {IN_N, IN_C, out_h, out_w};
-    bool ok;
+
+    if (!kt_case_begin(name))
+        return false;
 
     kt_mark_unwritten(Y[HID], out_len);
 
     MAGIA_maxpool2d_fp16_spatz(
         X, Y[HID], kernel, kernel, stride, stride, pad, pad, in_shape, out_shape);
 
-    ok = kt_check(Y[HID], golden, out_len, ULP_TOLL);
-    printf("[CV32 (%d)] %s %s\n", HID, name, ok ? "SUCCESS" : "FAILED");
-
-    return ok;
+    return kt_case_end(name, Y[HID], golden, out_len, ULP_TOLL);
 }
 
 int main(void)
@@ -74,7 +73,7 @@ int main(void)
     ok = run_case(
         "2x2 stride 2 pad 0 (vector)", KERNEL_A, STRIDE_A, PAD_A, OUT_H_A, OUT_W_A, OUT_LEN_A, G_A);
 
-    ok &= run_case("3x3 stride 2 pad 1 (misaligned windows)",
+    ok &= run_case("3x3 stride 2 pad 1 (misaligned windows via scalar fallback)",
                    KERNEL_B,
                    STRIDE_B,
                    PAD_B,

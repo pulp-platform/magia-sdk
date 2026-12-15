@@ -13,7 +13,9 @@ NOTE: H*W is deliberately ODD here. Channel i is read from src + i*H*W, so with 
 H*W every other channel starts on a 2-byte address, and the Spatz VLSU corrupts vector
 accesses that are not 4-byte aligned. The kernel detects that and falls back to a scalar
 ordered sum, so this shape runs both paths in one go - as ResNet18's 7x7 pool does.
-Set IN_H/IN_W to an even product to exercise only the vector path.
+
+A second case with an even H*W (IN_W_V) runs the vector path only, so that a failure in the
+first one says whether the scalar fallback is at fault (only odd channels wrong) or not.
 """
 
 import os
@@ -27,7 +29,8 @@ import spatz_numerics as sn  # noqa: E402  (bit-exact Spatz division/sqrt sequen
 IN_N = 2
 IN_C = 9
 IN_H = 3
-IN_W = 5          # odd product, see the note above
+IN_W_S = 5        # odd product: odd channels take the scalar fallback
+IN_W_V = 4        # even product: vector path only
 
 def fmt(x):
     t = f"{float(x):.9g}"
@@ -64,25 +67,34 @@ def close_data(f):
     f.close()
 
 
-def main():
-    rng = np.random.default_rng(0)
+def gap_case(rng, in_w):
+    """Input and golden model of one NxCx(IN_H)x(in_w) case"""
+    X = rng.uniform(-2.0, 2.0, (IN_N, IN_C, IN_H, in_w)).astype(np.float16)
 
-    X = rng.uniform(-2.0, 2.0, (IN_N, IN_C, IN_H, IN_W)).astype(np.float16)
-
-    flat = X.reshape(IN_N * IN_C, IN_H * IN_W)
+    flat = X.reshape(IN_N * IN_C, IN_H * in_w)
     G = np.zeros(IN_N * IN_C, dtype=np.float16)
     for c in range(flat.shape[0]):
         acc = np.float16(0.0)
         for v in flat[c]:                # vfredosum: ascending, FP16 each step
             acc = (acc + v).astype(np.float16)
-        G[c] = sn.div_f16(acc, np.float16(IN_H * IN_W))  # spatz_div_f16
+        G[c] = sn.div_f16(acc, np.float16(IN_H * in_w))  # spatz_div_f16
+    return X, G
 
-    f = open_data({"IN_N": IN_N, "IN_C": IN_C, "IN_H": IN_H, "IN_W": IN_W,
+
+def main():
+    rng = np.random.default_rng(0)
+
+    # The odd case first, so that it keeps the data it had as the only case
+    cases = {"S": gap_case(rng, IN_W_S), "V": gap_case(rng, IN_W_V)}
+
+    f = open_data({"IN_N": IN_N, "IN_C": IN_C, "IN_H": IN_H,
+                   "IN_W_S": IN_W_S, "IN_W_V": IN_W_V,
                    "OUT_LEN": IN_N * IN_C, "ULP_TOLL": 0})
-    emit(f, "X", X)
-    emit(f, "G", G)
+    for tag, (X, G) in cases.items():
+        emit(f, f"X_{tag}", X)
+        emit(f, f"G_{tag}", G)
     close_data(f)
-    print(f"data.h generated [{IN_N}x{IN_C}x{IN_H}x{IN_W}]")
+    print(f"data.h generated [{IN_N}x{IN_C}x{IN_H}x{IN_W_S} and {IN_N}x{IN_C}x{IN_H}x{IN_W_V}]")
 
 
 if __name__ == "__main__":

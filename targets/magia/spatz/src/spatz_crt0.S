@@ -130,19 +130,26 @@ _trap_handler:
     csrr    t0, mcause
     bltz    t0, _handle_interrupt   // mcause[31]=1 ? interrupt
     
-    /* EXCEPTION: Write error code to RETURN_ADDR, signal DONE, halt */
+    /* EXCEPTION: write the error code to RETURN_ADDR and mepc to DATA_ADDR, signal DONE, halt */
 _handle_exception:
     csrr    t1, mcause      // Read full mcause
     andi    t1, t1, 0xFF    // Extract exception code [7:0]
     ori     t1, t1, 0x100   // Set bit 8 to distinguish from task errors
     li      t0, RETURN_ADDR
     sw      t1, 0(t0)
-    
+
+    /* Leave the faulting PC in SPATZ_DATA for the CV32 to report (it held this task's
+       parameter pointer, which the CV32 rewrites before every task anyway). Stored after
+       RETURN, so mcause is already recorded even if this store were to misbehave. */
+    csrr    t1, mepc
+    li      t0, DATA_ADDR
+    sw      t1, 0(t0)
+
     li      t0, DONE_ADDR
     li      t1, 1
     sw      t1, 0(t0)
-    
-    /* Halt */
+
+    /* Halt: Spatz takes no further task, so later offloads on this tile never complete */
 1:  wfi
     j       1b
 

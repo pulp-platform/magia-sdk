@@ -161,11 +161,95 @@ kt_check(const float16 *result, const float16 *golden, uint32_t len, int32_t ulp
 
 /* Brings up the event unit and Spatz. The kernels expect this to have been
  * done by the application: they only run the task and wait for it. */
+static uint32_t kt_spatz_base = 1; /* .data, not .bss (see kt_spatz_state) */
+
 static inline void kt_spatz_init(uint32_t spatz_binary_start)
 {
+    kt_spatz_base = spatz_binary_start;
+
     eu_init();
 
     spatz_init(spatz_binary_start);
+}
+
+/*
+ * Per-case harness: kt_case_begin() / kt_case_end() around each kernel call.
+ *
+ * The kernels print a Spatz exception but return nothing, so a trapped task
+ * would leave the output unwritten and kt_check() would pass ("wrote 0").
+ * kt_case_end() therefore reads the exit code itself. On an exception
+ * spatz_crt0.S writes 0x100 | mcause to SPATZ_RETURN, the faulting PC to
+ * SPATZ_DATA, and halts Spatz for good: any later offload on this tile would
+ * wait forever, so the remaining cases are skipped instead of hanging the run.
+ */
+/* Set to KT_HALTED by kt_case_end(). The non-zero initializer keeps it in .data, since crt0
+ * clears .bss from hart 0 only, while the other tiles already run. */
+#define KT_HALTED (0x48A17EDu)
+static uint32_t kt_spatz_state[NUM_HARTS] = {1};
+
+static inline const char *kt_mcause_name(uint32_t mcause)
+{
+    switch (mcause) {
+        case 0: return "instruction address misaligned";
+        case 1: return "instruction access fault";
+        case 2: return "illegal instruction";
+        case 4: return "load address misaligned";
+        case 5: return "load access fault";
+        case 6: return "store address misaligned";
+        case 7: return "store access fault";
+        default: return "other";
+    }
+}
+
+/* Prints the start marker (so a log shows which case a hang or crash is in).
+ * Returns false, after saying so, if an earlier case left Spatz halted. */
+static inline bool kt_case_begin(const char *name)
+{
+    uint32_t hid = get_hartid();
+
+    if (kt_spatz_state[hid] == KT_HALTED) {
+        printf("[CV32 (%d)] case %s: SKIPPED (Spatz halted by an earlier exception)\n", hid, name);
+        return false;
+    }
+    printf("[CV32 (%d)] case %s: start\n", hid, name);
+
+    return true;
+}
+
+/* Checks the Spatz exit code and the output, prints the case verdict. */
+static inline bool kt_case_end(const char *name,
+                               const float16 *result,
+                               const float16 *golden,
+                               uint32_t len,
+                               int32_t ulp_toll)
+{
+    uint32_t hid  = get_hartid();
+    uint32_t code = spatz_get_exit_code();
+    bool ok       = true;
+
+    if (code & 0x100) {
+        uint32_t mepc = mmio32(SPATZ_DATA);
+
+        /* The task's .dump (build/bin/<target>/<test>/spatz_task/) is linked at 0 */
+        printf("[CV32 (%d)] case %s: Spatz EXCEPTION mcause %d (%s) at mepc 0x%x "
+               "(0x%x in the spatz_task .dump)\n",
+               hid,
+               name,
+               code & 0xFF,
+               kt_mcause_name(code & 0xFF),
+               mepc,
+               mepc - kt_spatz_base);
+        kt_spatz_state[hid] = KT_HALTED;
+        ok                  = false;
+    } else if (code != 0) {
+        printf("[CV32 (%d)] case %s: Spatz exit code 0x%x\n", hid, name, code);
+        ok = false;
+    }
+
+    ok &= kt_check(result, golden, len, ulp_toll);
+    printf("[CV32 (%d)] %s %s\n", hid, name, ok ? "SUCCESS" : "FAILED");
+
+    return ok;
 }
 
 #endif /* KERNEL_TEST_UTILS_H_ */
