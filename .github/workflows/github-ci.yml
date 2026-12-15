@@ -56,6 +56,20 @@ jobs:
             job=$(basename "$trace" .trace)
             echo "::group:: FAILED: ${job}"
             tail -n 200 "$trace"
+            # The job's artifacts: each test's own log (make run output), if GitLab kept them
+            for log in "gitlab-logs/${job}"/*.log; do
+              echo "------ $(basename "$log") (last 150 lines) ------"
+              tail -n 150 "$log"
+            done
             echo "::endgroup::"
           done
+
+      - name: Upload GitLab logs
+        if: failure() && steps.gitlab_ci.conclusion == 'failure' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: actions/upload-artifact@v4
+        with:
+          name: gitlab-logs
+          path: gitlab-logs/
+          if-no-files-found: ignore
+          retention-days: 14
 
