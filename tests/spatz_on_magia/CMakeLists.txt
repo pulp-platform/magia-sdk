@@ -21,6 +21,7 @@ add_subdirectory(reducesum_fp16_spatz)
 add_subdirectory(sigmoid_fp16_spatz)
 add_subdirectory(softmax_fp16_spatz)
 add_subdirectory(transpose_fp16_spatz)
+add_subdirectory(fp_probe_spatz)
 add_subdirectory(hello_spatz)
 add_subdirectory(fft_fs)
 # Whole-network tests .incbin a weights+goldens blob that generator.py writes into the
