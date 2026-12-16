@@ -19,6 +19,15 @@ The `make` targets, the rules for rebuilding, and every option. All options are 
 | `make docs` | Generates the Doxygen documentation in `docs/html/`. |
 | `make deploy`, `make deploy_with_spatz` | Deploy a neural network, see [Deployment](deployment.md). |
 
+Build with `make build`, not by calling `cmake` by hand: the build options (`clear_bss`,
+`amo_barrier`, `stalling`, `eval`, the `profile_*` flags and the others) get their defaults in the
+`Makefile`, which passes all of them to CMake. The CMake files have no defaults: a variable left out
+on a hand-written `cmake` command line reaches the compiler as an empty macro (for example
+`-DCLEAR_BSS=`), and the build stops at the first `#if` that tests it, such as
+`#if CLEAR_BSS == 1` in `crt0.S`, with `error: invalid token at start of a preprocessor expression`.
+For tests kept outside the SDK, copy `scripts/Makefile_default` into the test folder as its
+`Makefile` (instructions at the top of the file): it calls `make build` in the SDK as well.
+
 ## What must be rebuilt
 
 | Parameter | GVSoC target (`make gvsoc`) | RTL / Verilator model (`make MAGIA`) | Test binaries (`make build`) |
@@ -27,7 +36,8 @@ The `make` targets, the rules for rebuilding, and every option. All options are 
 | `pulp_cores` | yes | — | yes |
 | `spatz` | yes | — | yes |
 | `control_core` | — | yes | yes |
-| `fsync`, `fsync_mode`, `build_mode` | — | yes | — |
+| `fsync` | — | yes | yes |
+| `fsync_mode`, `build_mode` | — | yes | — |
 | `compiler` and the other build options | — | — | yes |
 
 `make run platform=gvsoc` selects the GVSoC target from `tiles` and `pulp_cores`: run with the same
@@ -61,6 +71,7 @@ there. RTL and Verilator runs work in `$(MAGIA_RTL_DIR)/sw/tests/<test>/`.
 | `stalling` | `0`, `1` (`0`) | The tiles stall instead of using the event unit. |
 | `redmule_mm`, `fsync_mm`, `idma_mm` | `0`, `1` (`1`) | Use the memory-mapped interface of RedMulE, FractalSync and iDMA. |
 | `clear_bss` | `0`, `1` (`0`) | Adds a `.bss` clearing routine to `crt0.S`; needed when offloading several tasks. |
+| `amo_barrier` | `0`, `1` (`1`) | With `CV32E40PX` and `CV32E40X`, `crt0.S` initializes the software barrier counters before `main()`; with `0`, programs using the barriers call `amo_barrier_init()` themselves, see [Software barriers](programming-models.md#software-barriers). |
 | `spatz_vld_fence`, `spatz_fpu_fence`, `spatz_vst_fence` | `0`, `1` (`1`) | Spatz RTL workarounds, see [Spatz](spatz.md#programming-notes). |
 
 ### RTL (QuestaSim and Verilator)
@@ -70,7 +81,7 @@ there. RTL and Verilator runs work in `$(MAGIA_RTL_DIR)/sw/tests/<test>/`.
 | `platform` | `rtl`, `verilator`, `gvsoc` | Simulation platform. Required by `make run`; `make MAGIA` and `make rtl-clean` default to `rtl`. |
 | `MAGIA_RTL_DIR` | path (`..`) | MAGIA checkout. |
 | `build_mode` | `update`, `profile`, `synth` (`update`) | How `make MAGIA` builds the RTL. |
-| `fsync` | `0`, `1` (`1`) | Includes the FractalSync network (in the mesh and in every tile) in the RTL. With `0`, tests that use FractalSync (currently) cannot run on RTL. |
+| `fsync` | `0`, `1` (`1`) | Includes the FractalSync network (in the mesh and in every tile) in the RTL, and is passed to the tests as the macro `FSYNC`. Tests that support it (currently `mm_is_2`) use FractalSync with `1` and the software AMO barriers with `0`, see [Programming models](programming-models.md#choosing-fractalsync-or-software-barriers); build the RTL and the test with the same value. With `0`, the other tests that use FractalSync cannot run on RTL. |
 | `fsync_mode` | `stall`, `interrupt` (`stall`) | FractalSync synchronization behaviour, built into the RTL. |
 | `gui` | `0`, `1` (`0`) | QuestaSim: opens the simulator GUI. Verilator: dumps an FST waveform (see [Verilator](verilator.md)). |
 | `fast_sim` | `0`, `1` (`0`) | QuestaSim only: disables signal tracking for faster simulation. |
@@ -94,3 +105,5 @@ The Verilator-only options are listed in [Verilator](verilator.md#options).
   This affects, for example, `test_mhsa_pipeopt4_masked` built with `GCC_MULTILIB`. clang often folds
   such conversions of constants at compile time.
 - **Spatz RTL hazards** are not modelled by GVSoC, see [Spatz](spatz.md#programming-notes).
+- **Calling `cmake` directly** fails at compile time unless every build option is passed with `-D`:
+  the defaults are only in the `Makefile`. Use `make build`, see [Targets](#targets).

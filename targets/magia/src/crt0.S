@@ -103,6 +103,14 @@ skip_bss_clear:
 
 .section .text
 
+  /* Cores with atomics, with amo_barrier=1 (default): zero this tile's software-barrier counters
+   * and wait for all the tiles (amo_barrier_init(), amo_barrier.c). Needs the stack, so it must
+   * stay after the sp setup; its flags are in .data, so the .bss clear above cannot affect them. */
+#if (AMO_BARRIER == 1) && (defined(CV32E40X) || defined(CV32E40PX))
+  la    t2, amo_barrier_init
+  jalr  x1, t2
+#endif
+
   // On all other chips we simply pass 0.
   addi  a0, x0, 0
   addi  a1, x0, 0

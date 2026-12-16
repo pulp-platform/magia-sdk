@@ -9,10 +9,9 @@
 
 #include "utils/barrier_utils.h"
 
-#define N_ITERS     (16)  ///< Rounds of global + row + column barriers.
 #define MAX_DELAY   (400) ///< Upper bound of the per-round arrival delay, in NOPs.
 
-/** @name Per-tile L1 words (offsets from the tile's L1 base) holding the last round written.
+/** @name Per-tile L1 words (offsets from the tile's L1 base) written before each barrier.
  *  @{ */
 #define GLOBAL_WORD (0x100)
 #define ROW_WORD    (0x104)
