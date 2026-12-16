@@ -17,16 +17,18 @@
 // directly and splits it into instruction/data $readmemh stimuli, with no
 // intermediate text format.
 //
-// Usage: s19tomem <input.s19> [instr_out.txt] [data_out.txt]
+// Usage: s19tomem <input.s19> <instr_out.txt> <data_out.txt>
+//                 <instr_base> <instr_size> <data_base>
 //
-// Memory layout (must match sw/kernel/link.ld):
-//   Instructions start at 0xcc00_0000
-//   Data         starts at 0xcc01_0000
-//   Stack        starts at 0x0001_0000 (reserved, never populated from S19)
+// The layout arguments (hex with 0x, or decimal) are the instrram ORIGIN/LENGTH
+// and the dataram ORIGIN of the target's link.ld; the Makefile reads them from
+// there, so nothing here can go stale when the linker script changes.
 //
-// Bytes outside the two fixed images (e.g. a .data larger than DATA_SIZE, or
-// .l2ext) are appended to the data file as sparse "@<address>" runs: both
-// files are $readmemh'd into the same (sparse) L2 model, so any address works.
+// The instruction file is a dense image of [instr_base, instr_base+instr_size).
+// The data file is a dense, zero-filled image of DATA_DENSE_SIZE bytes from
+// data_base. Every other byte (e.g. a .data larger than DATA_DENSE_SIZE, or
+// .l2ext) is appended to the data file as sparse "@<address>" runs: both files
+// are $readmemh'd into the same (sparse) L2 model, so any address works.
 
 use std::collections::BTreeMap;
 use std::env;
@@ -34,16 +36,18 @@ use std::fs;
 use std::io::{self, Write, BufWriter};
 use std::process;
 
-const MEM_START: u32 = 0xcc00_0000;
-const INSTR_SIZE: u32 = 0x8000;
-const INSTR_END: u32 = MEM_START + INSTR_SIZE;
-const DATA_BASE: u32 = MEM_START + 0x10000;
-const DATA_SIZE: u32 = 0x60000;
-const DATA_END: u32 = DATA_BASE + DATA_SIZE;
-const STACK_SIZE: u32 = 0x10000;
+// Size of the zero-filled data image. Not a layout fact: dataram is far larger
+// (15 MB), and dumping it whole would cost a text line per byte. Anything the
+// program puts beyond this window still loads, as sparse runs.
+const DATA_DENSE_SIZE: u32 = 0x70000;
 
-const INSTR_MEM_SIZE: usize = INSTR_SIZE as usize;
-const DATA_MEM_SIZE: usize = (DATA_SIZE + STACK_SIZE) as usize;
+// Parses a layout argument: hex with a 0x/0X prefix, else decimal.
+fn parse_u32(s: &str) -> Option<u32> {
+    match s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
+        Some(h) => u32::from_str_radix(h, 16).ok(),
+        None => s.parse().ok(),
+    }
+}
 
 // Value of one ASCII hex digit, or None if `b` isn't 0-9/A-F/a-f.
 fn hex_nibble(b: u8) -> Option<u32> {
@@ -144,13 +148,37 @@ fn write_mem_file(
 
 fn main() {
     let args: Vec<String> = env::args().collect();
-    if args.len() < 2 {
-        eprintln!("usage: {} <input.s19> [instr_out.txt] [data_out.txt]", args[0]);
+    if args.len() != 7 {
+        eprintln!(
+            "usage: {} <input.s19> <instr_out.txt> <data_out.txt> <instr_base> <instr_size> <data_base>",
+            args[0]
+        );
         process::exit(1);
     }
     let in_path = &args[1];
-    let instr_path = args.get(2).map(String::as_str).unwrap_or("stim_instr.txt");
-    let data_path = args.get(3).map(String::as_str).unwrap_or("stim_data.txt");
+    let instr_path = &args[2];
+    let data_path = &args[3];
+    let layout: Vec<u32> = args[4..7]
+        .iter()
+        .map(|a| {
+            parse_u32(a).unwrap_or_else(|| {
+                eprintln!("error: bad layout argument '{}'", a);
+                process::exit(1);
+            })
+        })
+        .collect();
+    let (instr_base, instr_size, data_base) = (layout[0], layout[1], layout[2]);
+    let ends = (instr_base.checked_add(instr_size), data_base.checked_add(DATA_DENSE_SIZE));
+    let (instr_end, data_end) = match ends {
+        (Some(ie), Some(de)) if ie <= data_base || de <= instr_base => (ie, de),
+        _ => {
+            eprintln!(
+                "error: instr [{:#x}, +{:#x}) and data [{:#x}, +{:#x}) overlap or wrap",
+                instr_base, instr_size, data_base, DATA_DENSE_SIZE
+            );
+            process::exit(1);
+        }
+    };
 
     let bytes = match fs::read(in_path) {
         Ok(b) => b,
@@ -161,8 +189,8 @@ fn main() {
     };
 
     // Simulated instruction/data memories, zero-filled, to be dumped below.
-    let mut instr_mem = vec![0u8; INSTR_MEM_SIZE];
-    let mut data_mem = vec![0u8; DATA_MEM_SIZE];
+    let mut instr_mem = vec![0u8; instr_size as usize];
+    let mut data_mem = vec![0u8; DATA_DENSE_SIZE as usize];
     // Everything else, written to the data file after data_mem.
     let mut extra_mem = BTreeMap::new();
 
@@ -174,21 +202,21 @@ fn main() {
         // Route each decoded byte to whichever memory its address falls
         // into (or to extra_mem if it's outside both ranges).
         parse_s3_line(line, |addr, byte| {
-            if addr >= DATA_BASE && addr < DATA_END {
-                data_mem[(addr - DATA_BASE) as usize] = byte;
-            } else if addr >= MEM_START && addr < INSTR_END {
-                instr_mem[(addr - MEM_START) as usize] = byte;
+            if addr >= data_base && addr < data_end {
+                data_mem[(addr - data_base) as usize] = byte;
+            } else if addr >= instr_base && addr < instr_end {
+                instr_mem[(addr - instr_base) as usize] = byte;
             } else {
                 extra_mem.insert(addr, byte);
             }
         });
     }
 
-    if let Err(e) = write_mem_file(instr_path, MEM_START, &instr_mem, &BTreeMap::new(), true) {
+    if let Err(e) = write_mem_file(instr_path, instr_base, &instr_mem, &BTreeMap::new(), true) {
         eprintln!("error: could not write '{}': {}", instr_path, e);
         process::exit(1);
     }
-    if let Err(e) = write_mem_file(data_path, DATA_BASE, &data_mem, &extra_mem, false) {
+    if let Err(e) = write_mem_file(data_path, data_base, &data_mem, &extra_mem, false) {
         eprintln!("error: could not write '{}': {}", data_path, e);
         process::exit(1);
     }

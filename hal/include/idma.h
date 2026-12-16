@@ -112,6 +112,98 @@ extern int idma_memcpy_2d_strided(uint8_t dir,
                                   uint32_t reps);
 
 /**
+ * @brief Start a 3-dimensional memory copy with independent strides on both sides.
+ *
+ * Copies `reps_3` pages of `reps_2` rows of `row_bytes` bytes each. Within a page the AXI and
+ * OBI addresses advance by `axi_stride_2` / `obi_stride_2` after each row; between pages they
+ * advance by `axi_stride_3` / `obi_stride_3`, measured from page start to page start (the
+ * driver converts this to the hardware's last-row-relative stride).
+ *
+ * @param[in] dir           Copy direction: 0 = AXI to OBI (L2 to L1), non-zero = OBI to AXI
+ *                          (L1 to L2).
+ * @param[in] axi_addr      AXI (L2) memory address of the first element.
+ * @param[in] obi_addr      OBI (L1) memory address of the first element.
+ * @param[in] row_bytes     Byte length of each row.
+ * @param[in] axi_stride_2  AXI offset between consecutive rows of a page.
+ * @param[in] obi_stride_2  OBI offset between consecutive rows of a page.
+ * @param[in] reps_2        Rows per page.
+ * @param[in] axi_stride_3  AXI offset between consecutive page starts.
+ * @param[in] obi_stride_3  OBI offset between consecutive page starts.
+ * @param[in] reps_3        Number of pages.
+ * @return The hardware job id of the transfer (0 with IDMA_MM=0).
+ */
+extern int idma_memcpy_3d(uint8_t dir,
+                          uint32_t axi_addr,
+                          uint32_t obi_addr,
+                          uint32_t row_bytes,
+                          uint32_t axi_stride_2,
+                          uint32_t obi_stride_2,
+                          uint32_t reps_2,
+                          uint32_t axi_stride_3,
+                          uint32_t obi_stride_3,
+                          uint32_t reps_3);
+
+/**
+ * @brief Hardware job id of a submitted transfer (the NEXT_ID value read at dispatch).
+ *
+ * Ids increase monotonically per channel; 0 means "not submitted": the job queue was full
+ * (see IDMA_SUBMIT_MAX_OUTSTANDING), or an IDMA_MM=0 build, which has no job ids.
+ */
+typedef uint32_t idma_ticket_t;
+
+/**
+ * @brief Transfers idma_submit_1d()/idma_submit_3d() let a channel have outstanding before they
+ *        refuse a new one (returning 0) instead of launching it.
+ *
+ * The iDMA register front-end holds the core on the NEXT_ID read while its job FIFO
+ * (iDMA_JobFifoDepth, 16 in magia_tile_pkg.sv) is full, so the submit functions keep count of the
+ * jobs they launched and stop short of that, so callers can do other work and retry. Transfers
+ * launched by the blocking idma_memcpy_*() calls are not counted.
+ */
+#ifndef IDMA_SUBMIT_MAX_OUTSTANDING
+#define IDMA_SUBMIT_MAX_OUTSTANDING 16
+#endif
+
+/**
+ * @brief Submit a 1-dimensional copy without waiting, and return its job id.
+ *
+ * Unlike idma_memcpy_1d(), never polls for an idle channel (not even with STALLING=1), so it can
+ * queue behind transfers still in flight. Use idma_ticket_is_done() to wait for this transfer
+ * specifically. Parameters as for idma_memcpy_1d().
+ *
+ * @return The job id; 0 if IDMA_SUBMIT_MAX_OUTSTANDING submitted transfers are still in flight on
+ *         `dir` (nothing is launched: retry later) or with IDMA_MM=0.
+ */
+extern idma_ticket_t idma_submit_1d(uint8_t dir, uint32_t axi_addr, uint32_t obi_addr, uint32_t len);
+
+/**
+ * @brief Submit a 3-dimensional copy without waiting, and return its job id.
+ *
+ * Asynchronous counterpart of idma_memcpy_3d(), with the same parameters.
+ *
+ * @return The job id, or 0 as for idma_submit_1d().
+ */
+extern idma_ticket_t idma_submit_3d(uint8_t dir,
+                                    uint32_t axi_addr,
+                                    uint32_t obi_addr,
+                                    uint32_t row_bytes,
+                                    uint32_t axi_stride_2,
+                                    uint32_t obi_stride_2,
+                                    uint32_t reps_2,
+                                    uint32_t axi_stride_3,
+                                    uint32_t obi_stride_3,
+                                    uint32_t reps_3);
+
+/**
+ * @brief Whether the transfer with job id `ticket` on channel `dir` has completed.
+ *
+ * Compares against DONE_ID with wrap-around arithmetic.
+ *
+ * @return Non-zero once completed; always 0 for ticket 0 (and with IDMA_MM=0).
+ */
+extern uint32_t idma_ticket_is_done(uint8_t dir, idma_ticket_t ticket);
+
+/**
  * @brief Start a 1-dimensional collective (e.g. multicast) transfer from L1.
  *
  * Always uses the OBI to AXI (L1 to L2) channel and always programs it through the

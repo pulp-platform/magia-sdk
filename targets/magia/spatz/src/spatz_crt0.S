@@ -28,6 +28,7 @@
 #define RETURN_ADDR       0x00001714
 #define DONE_ADDR         0x00001718
 #define MSTATUS_VS        0x200        // Vector Status [9:8] = 01
+#define MSTATUS_FS        0x2000       // Floating-point Status [14:13] = 01 (Initial)
 #define MSTATUS_MIE       0x8          // Machine Interrupt Enable
 #define MIE_MEIE          0x800        // External interrupt enable
 
@@ -73,6 +74,12 @@ _start:
 
     /* Enable vector extension (VS=Initial for Spatz) */
     li      t0, MSTATUS_VS
+    csrs    mstatus, t0
+
+    /* Enable the FPU (FS=Initial). FS was never set, so the FPU only worked because the
+       cores do not enforce FS=Off; a compliant one would trap on every FP instruction,
+       the fscsr of the dispatcher included. */
+    li      t0, MSTATUS_FS
     csrs    mstatus, t0
 
     /* Initialize ALL 32 Vector Registers (VRF) to zero */
@@ -130,19 +137,26 @@ _trap_handler:
     csrr    t0, mcause
     bltz    t0, _handle_interrupt   // mcause[31]=1 ? interrupt
     
-    /* EXCEPTION: Write error code to RETURN_ADDR, signal DONE, halt */
+    /* EXCEPTION: write the error code to RETURN_ADDR and mepc to DATA_ADDR, signal DONE, halt */
 _handle_exception:
     csrr    t1, mcause      // Read full mcause
     andi    t1, t1, 0xFF    // Extract exception code [7:0]
     ori     t1, t1, 0x100   // Set bit 8 to distinguish from task errors
     li      t0, RETURN_ADDR
     sw      t1, 0(t0)
-    
+
+    /* Leave the faulting PC in SPATZ_DATA for the CV32 to report (it held this task's
+       parameter pointer, which the CV32 rewrites before every task anyway). Stored after
+       RETURN, so mcause is already recorded even if this store were to misbehave. */
+    csrr    t1, mepc
+    li      t0, DATA_ADDR
+    sw      t1, 0(t0)
+
     li      t0, DONE_ADDR
     li      t1, 1
     sw      t1, 0(t0)
-    
-    /* Halt */
+
+    /* Halt: Spatz takes no further task, so later offloads on this tile never complete */
 1:  wfi
     j       1b
 
@@ -161,6 +175,11 @@ _handle_interrupt:
     li      t0, START_ADDR
     sw      zero, 0(t0)
     
+    /* Every task starts in round-to-nearest-even with clear exception flags. Nothing set frm
+       before, and some tasks change it (floor: RDN, ceil: RUP) and leave it so; vfncvt,
+       fcvt and the FP32 helpers all round with frm, and the goldens assume RNE. */
+    fscsr   x0
+
     /* Jump to saved task address */
     jalr    ra, 0(t1)
     

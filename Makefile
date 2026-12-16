@@ -84,8 +84,9 @@ fsync ?= 1
 inst_hex_name	?= build/stim_instr.txt
 data_hex_name	?= build/stim_data.txt
 itb_file		?= build/verif.itb
-inst_entry		?= 0xCC000000
-data_entry		?= 0xCC010000
+# Image entry points, read from the target's linker script so they follow it.
+inst_entry		?= $(call ld_region,instrram,ORIGIN)
+data_entry		?= $(call ld_region,dataram,ORIGIN)
 boot_addr		?= 0xCC000080
 build_mode		?= update
 fsync_mode		?= stall
@@ -103,6 +104,12 @@ profile_cmp		?= 0
 profile_cmi		?= 0
 profile_cmo		?= 0
 profile_snc		?= 0
+maps_application_dir ?=
+maps_experiment_trace ?= 0
+maps_token_progress ?= 0
+maps_kernel_progress ?= 0
+mobilevit_slice_data ?=
+mobilevit_slice_tokens ?=
 
 # Enable profiling utilities for deeploy on spatz kernel nodes
 enable_node_profiling	?=
@@ -273,6 +280,12 @@ endif
 			 -DTESTPATH=$(test_path) \
 			 -DTEST_BUILD_BINARY_DIR=$(TEST_BUILD_BINARY_DIR) \
 			 -DCLEAR_BSS=$(clear_bss) \
+			 -DMAPS_EXPERIMENT_TRACE=$(maps_experiment_trace) \
+			 -DMAPS_TOKEN_PROGRESS=$(maps_token_progress) \
+			 -DMAPS_KERNEL_PROGRESS=$(maps_kernel_progress) \
+			 $(if $(maps_application_dir),-DMAPS_APPLICATION_DIR=$(maps_application_dir),) \
+			 $(if $(mobilevit_slice_data),-DMOBILEVIT_SLICE_DATA=$(mobilevit_slice_data),) \
+			 $(if $(mobilevit_slice_tokens),-DMOBILEVIT_SLICE_TOKENS=$(mobilevit_slice_tokens),) \
 			 -B $(CMAKE_BUILDDIR) $(if $(filter 1,$(verbose)),--trace-expand,)
 	$(CMAKE) --build $(CMAKE_BUILDDIR) $(if $(filter 1,$(verbose)),--verbose,) $(if $(test),--target $(test),) -- --no-print-directory
 
@@ -290,6 +303,13 @@ $(GVSOC_WORK_DIR):
 RUSTC			?= rustc
 S19TOMEM_SRC	?= scripts/s19tomem.rs
 S19TOMEM_BIN	?= $(CMAKE_BUILDDIR)/tools/s19tomem
+
+# The program image layout comes from the linker script, never from constants
+# here: `$(call ld_region,<region>,ORIGIN|LENGTH)` reads one field of a MEMORY
+# region of $(LINK_LD), empty if the region is missing.
+LINK_LD			?= $(MAGIA_SDK_HOME)/targets/$(target_platform)/link.ld
+ld_region		= $(shell sed -nE 's/^[[:space:]]*$(1)[[:space:]]*:.*$(2)[[:space:]]*=[[:space:]]*(0x[0-9A-Fa-f]+).*/\1/p' $(LINK_LD))
+inst_len		?= $(call ld_region,instrram,LENGTH)
 
 $(S19TOMEM_BIN): $(S19TOMEM_SRC)
 	mkdir -p $(dir $@)
@@ -318,7 +338,10 @@ endif
 	mkdir -p $(BUILD_DIR_ABS)/build
 	cp $(BIN_ABS_PATH)/$(test) $(BUILD_DIR_ABS)/build/verif
 	$(OBJCOPY) --srec-len 1 --output-target=srec $(BIN) $(BIN).s19
-	$(S19TOMEM_BIN) $(BIN).s19 $(BUILD_DIR_ABS)/build/stim_instr.txt $(BUILD_DIR_ABS)/build/stim_data.txt
+	@test -n "$(inst_entry)" -a -n "$(inst_len)" -a -n "$(data_entry)" || { \
+	  echo "error: no instrram/dataram ORIGIN/LENGTH found in $(LINK_LD)" >&2; exit 1; }
+	$(S19TOMEM_BIN) $(BIN).s19 $(BUILD_DIR_ABS)/build/stim_instr.txt $(BUILD_DIR_ABS)/build/stim_data.txt \
+	  $(inst_entry) $(inst_len) $(data_entry)
 	$(OBJDUMP) -d -S -Mmarch=$(ISA) $(BIN) > $(BIN).dump
 	$(OBJDUMP) -d -l -s -Mmarch=$(ISA) $(BIN) > $(BIN).objdump
 	python3 scripts/objdump2itb.py $(BIN).objdump > $(BIN).itb
