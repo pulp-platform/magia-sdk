@@ -28,6 +28,7 @@
 #define RETURN_ADDR       0x00001714
 #define DONE_ADDR         0x00001718
 #define MSTATUS_VS        0x200        // Vector Status [9:8] = 01
+#define MSTATUS_FS        0x2000       // Floating-point Status [14:13] = 01 (Initial)
 #define MSTATUS_MIE       0x8          // Machine Interrupt Enable
 #define MIE_MEIE          0x800        // External interrupt enable
 
@@ -73,6 +74,12 @@ _start:
 
     /* Enable vector extension (VS=Initial for Spatz) */
     li      t0, MSTATUS_VS
+    csrs    mstatus, t0
+
+    /* Enable the FPU (FS=Initial). FS was never set, so the FPU only worked because the
+       cores do not enforce FS=Off; a compliant one would trap on every FP instruction,
+       the fscsr of the dispatcher included. */
+    li      t0, MSTATUS_FS
     csrs    mstatus, t0
 
     /* Initialize ALL 32 Vector Registers (VRF) to zero */
@@ -168,6 +175,11 @@ _handle_interrupt:
     li      t0, START_ADDR
     sw      zero, 0(t0)
     
+    /* Every task starts in round-to-nearest-even with clear exception flags. Nothing set frm
+       before, and some tasks change it (floor: RDN, ceil: RUP) and leave it so; vfncvt,
+       fcvt and the FP32 helpers all round with frm, and the goldens assume RNE. */
+    fscsr   x0
+
     /* Jump to saved task address */
     jalr    ra, 0(t1)
     
