@@ -81,6 +81,9 @@ int main(void)
     kt_spatz_init((uint32_t)&_spatz_binary_start);
 
     for (uint32_t c = 0; c < NUM_CASES; c++) {
+        if (!KT_CASE_ENABLED(c))
+            continue;
+
         const bb_case_t *tc = &cases[c];
         const uint32_t rows = tc->even ? EVEN_ROWS : ODD_ROWS;
         const uint32_t cols = tc->even ? EVEN_COLS : ODD_COLS;

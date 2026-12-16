@@ -23,3 +23,13 @@ add_cv32_executable_with_spatz(
         ${CMAKE_CURRENT_SOURCE_DIR}/test_data
         ${KERNEL_DIR}/include
 )
+
+# <test>_case0 .. _case9 run one case each: the RTL CI gives every case its own job.
+add_cv32_case_variants(
+    TARGET_NAME ${TEST_NAME}
+    NUM_CASES 10
+    SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/main.c
+    INCLUDE_DIRS
+        ${CMAKE_CURRENT_SOURCE_DIR}/test_data
+        ${KERNEL_DIR}/include
+)

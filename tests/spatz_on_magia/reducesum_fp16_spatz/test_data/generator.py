@@ -16,18 +16,19 @@ Two cases, one per path:
       aligned, and an odd inner length puts every other row on a 2-byte address,
       so the kernel's alignment guard sends this shape to its scalar fallback.
       Without that guard this configuration is wrong on most elements.
-  case 1 (18 x 32 x 150): even inner length, so the vector path. 150 is two full
+  case 1 (18 x 8 x 136): even inner length, so the vector path. 136 is two full
       e16/m4 chunks plus a tail (VLMAX 64 at VLEN 256), and an even REDUCE_DIM
-      exercises the odd leftover of the kernel's two-row unrolled loop. 32 rows
-      are enough that FP16 accumulation would miss the golden on most outputs;
-      the generator prints how many.
+      exercises the odd leftover of the kernel's two-row unrolled loop. FP16
+      accumulation would miss the golden on part of the outputs; the generator
+      prints how many. (It was 18 x 32 x 150, too long for the RTL simulation in
+      the CI's time limit.)
 """
 
 import os
 
 import numpy as np
 
-CASES = [(18, 5, 17), (18, 32, 150)]   # (outer, reduce, inner)
+CASES = [(18, 5, 17), (18, 8, 136)]   # (outer, reduce, inner)
 
 
 def fmt(x):

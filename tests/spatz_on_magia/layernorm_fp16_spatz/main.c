@@ -62,7 +62,7 @@ static bool __attribute__((noinline)) run_case(const char *tag,
 
 int main(void)
 {
-    bool ok;
+    bool ok = true;
 
     if (HID == 0)
         printf("\n########## LAYERNORM_FP16_SPATZ KERNEL TEST (%d cases) on %d Tiles "
@@ -72,9 +72,12 @@ int main(void)
 
     kt_spatz_init((uint32_t)&_spatz_binary_start);
 
-    ok = run_case("S", X_S, SCALE_S, BIAS_S, G_S, DIM_0_S, DIM_1_S);
-    ok &= run_case("L", X_L, SCALE_L, BIAS_L, G_L, DIM_0_L, DIM_1_L);
-    ok &= run_case("W", X_W, SCALE_W, BIAS_W, G_W, DIM_0_W, DIM_1_W);
+    if (KT_CASE_ENABLED(0))
+        ok &= run_case("S", X_S, SCALE_S, BIAS_S, G_S, DIM_0_S, DIM_1_S);
+    if (KT_CASE_ENABLED(1))
+        ok &= run_case("L", X_L, SCALE_L, BIAS_L, G_L, DIM_0_L, DIM_1_L);
+    if (KT_CASE_ENABLED(2))
+        ok &= run_case("W", X_W, SCALE_W, BIAS_W, G_W, DIM_0_W, DIM_1_W);
 
     spatz_clk_dis();
 

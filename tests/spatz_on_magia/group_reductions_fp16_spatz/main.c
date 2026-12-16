@@ -14,7 +14,9 @@
 #include "kernel_test_utils.h"
 #include "utils/performance_utils.h"
 
-#define CHANNELS 128u
+/* 32 x 64 = 2048 elements per tile, small enough for the RTL simulation (128 channels needed
+ * more than the CI's 55 min, about 2 ms of simulated time). */
+#define CHANNELS 32u
 #define SPATIAL_ELEMENTS 64u
 #define ELEMENTS (CHANNELS * SPATIAL_ELEMENTS)
 #define MAX_REDUCTION_CYCLES 20000u
@@ -111,6 +113,8 @@ int main(void)
         GROUP_REDUCE_FP16_SPATZ_TASK, (uint32_t)mean_params);
     int mean_result = wait_for_spatz();
     uint32_t mean_cycles = read_cycles() - start;
+    printf("[CV32 (%d)] step 1/4: one-group mean done (exit %d, %u cycles)\n",
+           get_hartid(), mean_result, mean_cycles);
 
     const float16 expected_mean = reference_mean(input, ELEMENTS, ELEMENTS);
     start = read_cycles();
@@ -118,6 +122,8 @@ int main(void)
         GROUP_CENTERED_REDUCE_FP16_SPATZ_TASK, (uint32_t)variance_params);
     int variance_result = wait_for_spatz();
     uint32_t variance_cycles = read_cycles() - start;
+    printf("[CV32 (%d)] step 2/4: one-group variance done (exit %d, %u cycles)\n",
+           get_hartid(), variance_result, variance_cycles);
     const float16 expected_variance =
         reference_variance(input, ELEMENTS, ELEMENTS, expected_mean);
 
@@ -138,11 +144,14 @@ int main(void)
     spatz_run_task_with_params(
         GROUP_REDUCE_FP16_SPATZ_TASK, (uint32_t)mean_params);
     mean_result = wait_for_spatz();
+    printf("[CV32 (%d)] step 3/4: two-group mean done (exit %d)\n", get_hartid(), mean_result);
     const float16 expected_shard_mean =
         reference_mean(input, ELEMENTS / 2u, ELEMENTS / 2u);
     spatz_run_task_with_params(
         GROUP_CENTERED_REDUCE_FP16_SPATZ_TASK, (uint32_t)variance_params);
     variance_result = wait_for_spatz();
+    printf("[CV32 (%d)] step 4/4: two-group variance done (exit %d)\n",
+           get_hartid(), variance_result);
     const float16 expected_shard_variance = reference_variance(
         input, ELEMENTS / 2u, ELEMENTS / 2u, expected_shard_mean);
     correct &= mean_result == 0 && variance_result == 0 &&

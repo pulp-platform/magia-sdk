@@ -197,15 +197,22 @@ endfunction()
 #   TARGET_NAME <name>
 #   SOURCES <src...>
 #   [INCLUDE_DIRS <dirs...>]
+#   [TASK_NAME <task>]
+#   [DEFINES <defs...>]
 # )
 # Builds a CV32 executable linked with runtime/hal.
-# Requires `add_spatz_task(TEST_NAME <same_name>)` to be called first in the
-# same CMake scope.
+# Requires `add_spatz_task(TEST_NAME <task>)` to be called first in the same CMake
+# scope; TASK_NAME defaults to TARGET_NAME. DEFINES are compile definitions of the
+# CV32 sources (NAME or NAME=VALUE).
 function(add_cv32_executable_with_spatz)
     set(options)
-    set(oneValueArgs TARGET_NAME)
-    set(multiValueArgs SOURCES INCLUDE_DIRS)
+    set(oneValueArgs TARGET_NAME TASK_NAME)
+    set(multiValueArgs SOURCES INCLUDE_DIRS DEFINES)
     cmake_parse_arguments(ARG "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
+
+    if(NOT ARG_TASK_NAME)
+        set(ARG_TASK_NAME ${ARG_TARGET_NAME})
+    endif()
 
     if(NOT ARG_TARGET_NAME)
         message(FATAL_ERROR "add_cv32_executable_with_spatz requires TARGET_NAME")
@@ -213,8 +220,8 @@ function(add_cv32_executable_with_spatz)
     if(NOT ARG_SOURCES)
         message(FATAL_ERROR "add_cv32_executable_with_spatz(${ARG_TARGET_NAME}) requires SOURCES")
     endif()
-    if(NOT DEFINED ${ARG_TARGET_NAME}_SPATZ_HEADER)
-        message(FATAL_ERROR "add_cv32_executable_with_spatz(${ARG_TARGET_NAME}) requires add_spatz_task(TEST_NAME ${ARG_TARGET_NAME}) first.")
+    if(NOT DEFINED ${ARG_TASK_NAME}_SPATZ_HEADER)
+        message(FATAL_ERROR "add_cv32_executable_with_spatz(${ARG_TARGET_NAME}) requires add_spatz_task(TEST_NAME ${ARG_TASK_NAME}) first.")
     endif()
 
     # --------------------------------------------------------------------------
@@ -243,8 +250,11 @@ function(add_cv32_executable_with_spatz)
     # never triggers the header generation.
     target_embed_spatz_task(
         TARGET ${ARG_TARGET_NAME}
-        TASK_NAME ${ARG_TARGET_NAME}
+        TASK_NAME ${ARG_TASK_NAME}
     )
+    if(ARG_DEFINES)
+        target_compile_definitions(${ARG_TARGET_NAME} PRIVATE ${ARG_DEFINES})
+    endif()
     target_compile_options(${ARG_TARGET_NAME} PRIVATE ${CV32_COMPILE_FLAGS})
     target_link_options(${ARG_TARGET_NAME} PRIVATE ${CV32_LINK_FLAGS})
     target_link_libraries(${ARG_TARGET_NAME} PUBLIC runtime hal)
@@ -257,4 +267,36 @@ function(add_cv32_executable_with_spatz)
         COMMAND ${CMAKE_OBJDUMP} -D -S $<TARGET_FILE:${ARG_TARGET_NAME}> > ${ELF_DUMP}
         VERBATIM
     )
+endfunction()
+
+# add_cv32_case_variants(
+#   TARGET_NAME <test>
+#   NUM_CASES <n>
+#   SOURCES <src...>
+#   [INCLUDE_DIRS <dirs...>]
+# )
+# Next to <test> (built by add_cv32_executable_with_spatz), builds <test>_case0 ..
+# <test>_case<n-1>: the same sources and Spatz task, compiled with KT_ONLY_CASE=<i> so that
+# each runs only its case (KT_CASE_ENABLED in tests/common/kernel_test_utils.h). The RTL CI
+# runs these one per job, since a whole multi-case test does not fit the job's time limit.
+function(add_cv32_case_variants)
+    set(options)
+    set(oneValueArgs TARGET_NAME NUM_CASES)
+    set(multiValueArgs SOURCES INCLUDE_DIRS)
+    cmake_parse_arguments(ARG "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
+
+    if(NOT ARG_TARGET_NAME OR NOT ARG_NUM_CASES)
+        message(FATAL_ERROR "add_cv32_case_variants requires TARGET_NAME and NUM_CASES")
+    endif()
+
+    math(EXPR _last_case "${ARG_NUM_CASES} - 1")
+    foreach(_case RANGE 0 ${_last_case})
+        add_cv32_executable_with_spatz(
+            TARGET_NAME ${ARG_TARGET_NAME}_case${_case}
+            TASK_NAME ${ARG_TARGET_NAME}
+            SOURCES ${ARG_SOURCES}
+            INCLUDE_DIRS ${ARG_INCLUDE_DIRS}
+            DEFINES KT_ONLY_CASE=${_case}
+        )
+    endforeach()
 endfunction()

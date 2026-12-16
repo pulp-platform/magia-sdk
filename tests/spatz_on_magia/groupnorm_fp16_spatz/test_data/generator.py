@@ -13,17 +13,21 @@ including where the kernel deliberately leaves FP16 to stay in range. Two cases:
   S) 2x27x4x4, 9 groups - 18 shards, which divides evenly into neither 16 nor 64
      tiles, so the remainder shard is exercised. 48 elements per group.
 
-  L) 1x64x32x32, 1 group - 65536 elements per group, the shape that made the
-     original kernel unusable. Summing 65536 FP16 activations reaches ~1e5 and
-     their squares ~1e6, both past FP16's 65504 ceiling, and (_Float16)65536 is
-     itself Inf, so the old mean = sum/len came out 0 and the variance Inf. The
-     kernel now takes both reductions in units of sh = the smallest power of two
-     >= sqrt(len) - an exact scaling, since sh is a power of two - and finishes
-     the two rescalings in FP32, where the variance is allowed to exceed the FP16
-     range because only 1/sqrt(var + eps) is ever rounded back. S also fits in a
-     single vector chunk where L needs 256 of them, so the two cases cover both
-     sides of the accumulate-then-fold split - and only L can tell whether VLMAX
-     below is right.
+  L) 1x32x16x16, 1 group - 8192 elements per group, drawn from +-12 instead of
+     +-3 so that their squares sum to ~4e5, past FP16's 65504 ceiling. That is
+     what made the original kernel unusable on large groups (it was found on
+     1x64x32x32, 65536 elements, where also (_Float16)65536 is Inf): the old
+     variance came out Inf. The kernel now takes both reductions in units of
+     sh = the smallest power of two >= sqrt(len) - an exact scaling, since sh is
+     a power of two - and finishes the two rescalings in FP32, where the variance
+     is allowed to exceed the FP16 range because only 1/sqrt(var + eps) is ever
+     rounded back. S also fits in a single vector chunk where L needs 64 of them,
+     so the two cases cover both sides of the accumulate-then-fold split - and
+     only L can tell whether VLMAX below is right.
+
+     L used to be 1x64x32x32 itself, but one group is one shard, so a single tile
+     does all the work: 4.7M cycles, far past what the RTL simulation runs in the
+     CI's time limit (about 2 ms of simulated time).
 
 The lane folds are vfredosum, not vfredsum: RVV leaves the unordered fold's
 association to the implementation, which no golden can model. That is why this is
@@ -43,10 +47,10 @@ VLMAX = sn.VLMAX_E16_M8
 
 EPS = 0.001
 
-# tag, N, C, H, W, num_groups
+# tag, N, C, H, W, num_groups, input range (+-)
 CASES = [
-    ("S", 2, 27, 4, 4, 9),
-    ("L", 1, 64, 32, 32, 1),
+    ("S", 2, 27, 4, 4, 9, 3.0),
+    ("L", 1, 32, 16, 16, 1, 12.0),
 ]
 
 
@@ -158,8 +162,8 @@ def main():
     arrays = []
     out_lens = []
 
-    for tag, n, c, h, w, groups in CASES:
-        X = rng.uniform(-3.0, 3.0, (n, c, h, w)).astype(np.float16)
+    for tag, n, c, h, w, groups, amp in CASES:
+        X = rng.uniform(-amp, amp, (n, c, h, w)).astype(np.float16)
         scale = rng.uniform(0.5, 1.5, c).astype(np.float16)
         bias = rng.uniform(-0.5, 0.5, c).astype(np.float16)
 

@@ -14,7 +14,9 @@
 #include "utils/spatz_recip.h"
 #include "utils/performance_utils.h"
 
-#define CHANNELS 128u
+/* 32 x 64 = 2048 elements per tile, small enough for the RTL simulation (128 channels needed
+ * more than the CI's 55 min, about 2 ms of simulated time). */
+#define CHANNELS 32u
 #define SPATIAL_ELEMENTS 64u
 #define ELEMENTS (CHANNELS * SPATIAL_ELEMENTS)
 #define MAX_TASK_CYCLES 300000u
@@ -77,6 +79,8 @@ int main(void)
         GROUP_NORMALIZE_FP16_SPATZ_TASK, (uint32_t)params);
     int result = wait_for_spatz();
     uint32_t cycles = read_cycles() - start;
+    printf("[CV32 (%d)] step 1/2: normalize task done (exit %d, %u cycles)\n",
+           get_hartid(), result, cycles);
 
     /* Replay the task's arithmetic step by step: inverse_stddev from the same reciprocal and
      * square-root sequences (no fdiv/fsqrt on Spatz), then FP16 roundings after the subtract,
@@ -93,6 +97,7 @@ int main(void)
         expected = (float16)((double)expected + (double)bias[channel]);
         correct &= kt_bits(output[index]) == kt_bits(expected);
     }
+    printf("[CV32 (%d)] step 2/2: output checked\n", get_hartid());
     const bool fast_enough = cycles < MAX_TASK_CYCLES;
     printf("[CV32 (%d)] group-normalize cycles=%u limit=%u output=%s performance=%s\n",
            get_hartid(), cycles, MAX_TASK_CYCLES,

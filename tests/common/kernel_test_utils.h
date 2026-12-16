@@ -32,6 +32,17 @@
 /* Mismatching elements printed per tile before the report is truncated */
 #define KT_MAX_REPORT (8)
 
+/* Single-case builds. add_cv32_case_variants() (cmake/spatz_helpers.cmake) also builds
+ * <test>_case<i> with KT_ONLY_CASE=i, which runs only case i, so that the RTL CI can give every
+ * case its own job and time budget. A test guards each case with KT_CASE_ENABLED(i), counting
+ * from 0 in the order the full test runs them. The condition is a compile-time constant, so a
+ * single-case build drops the other cases' data too. */
+#ifdef KT_ONLY_CASE
+#define KT_CASE_ENABLED(i) ((i) == (KT_ONLY_CASE))
+#else
+#define KT_CASE_ENABLED(i) (1)
+#endif
+
 static inline uint16_t kt_bits(float16 x)
 {
     uint16_t bits;

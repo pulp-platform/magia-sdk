@@ -56,7 +56,7 @@ static bool run_case(const char *name,
 
 int main(void)
 {
-    bool ok;
+    bool ok = true;
 
     if (HID == 0)
         printf("\n########## SOFTMAX_FP16_SPATZ KERNEL TEST (%d cases) on %d Tiles "
@@ -66,23 +66,25 @@ int main(void)
 
     kt_spatz_init((uint32_t)&_spatz_binary_start);
 
-    ok = run_case("17 per row, odd (scalar fallback)",
-                  IN_N_A,
-                  IN_C_A,
-                  IN_H_A,
-                  IN_W_A,
-                  OUT_LEN_A,
-                  X_A,
-                  G_A);
+    if (KT_CASE_ENABLED(0))
+        ok &= run_case("17 per row, odd (scalar fallback)",
+                       IN_N_A,
+                       IN_C_A,
+                       IN_H_A,
+                       IN_W_A,
+                       OUT_LEN_A,
+                       X_A,
+                       G_A);
 
-    ok &= run_case("300 per row, 2 vector chunks",
-                   IN_N_B,
-                   IN_C_B,
-                   IN_H_B,
-                   IN_W_B,
-                   OUT_LEN_B,
-                   X_B,
-                   G_B);
+    if (KT_CASE_ENABLED(1))
+        ok &= run_case("300 per row, 2 vector chunks",
+                       IN_N_B,
+                       IN_C_B,
+                       IN_H_B,
+                       IN_W_B,
+                       OUT_LEN_B,
+                       X_B,
+                       G_B);
 
     spatz_clk_dis();
 

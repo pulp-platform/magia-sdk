@@ -47,6 +47,9 @@ int main(void)
     for (int c = 0; c < NUM_CASES; c++) {
         bool case_ok;
 
+        if (!KT_CASE_ENABLED(c))
+            continue;
+
         kt_mark_unwritten(Y[HID], cases[c].out_len);
         MAGIA_reducesum_fp16_spatz(cases[c].X, Y[HID], cases[c].outer, cases[c].reduce, cases[c].inner);
 

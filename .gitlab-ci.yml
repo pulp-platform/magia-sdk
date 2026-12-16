@@ -272,20 +272,38 @@ magia_tiles_4_rtl_sim_spatz_CV32E40PX:
         - "test_mm_matmul_mglib" 
         - "test_mm_os_mgc test_mm_ws_mgc"
         - "test_mm_is_mgc test_conv_im2col_partial"
+        # Spatz FP probe: single FP instructions bit for bit, and fcsr reset by the dispatcher.
+        - "fp_probe_spatz"
         # Spatz FP16 kernels (magia-kernels), bit-exact against tests/common/spatz_numerics.py.
-        # One test per job: RTL is slow enough that grouping them hit the 1 h job limit.
-        # Only the ten that did not pass on RTL in pipeline 123665, while they are debugged; the
-        # other sixteen passed there and are left out to save simulator time.
+        # One job per test, and per case for the multi-case tests (<test>_case<i>, built with
+        # KT_ONLY_CASE): RTL simulates only ~2 ms in the 55 min each job gets. Only the tests that
+        # did not pass on RTL in pipeline 123665, while they are debugged.
         - "gemm_fp16_spatz"
         - "globalaveragepool_fp16_spatz"
         - "maxpool2d_fp16_spatz"
-        - "binary_bcast_fp16_spatz"
-        - "softmax_fp16_spatz"
-        - "layernorm_fp16_spatz"
-        - "groupnorm_fp16_spatz"
         - "group_normalize_fp16_spatz"
         - "group_reductions_fp16_spatz"
-        - "reducesum_fp16_spatz"
+        - "binary_bcast_fp16_spatz_case0"
+        - "binary_bcast_fp16_spatz_case1"
+        - "binary_bcast_fp16_spatz_case2"
+        - "binary_bcast_fp16_spatz_case3"
+        - "binary_bcast_fp16_spatz_case4"
+        - "binary_bcast_fp16_spatz_case5"
+        - "binary_bcast_fp16_spatz_case6"
+        - "binary_bcast_fp16_spatz_case7"
+        - "binary_bcast_fp16_spatz_case8"
+        - "binary_bcast_fp16_spatz_case9"
+        - "softmax_fp16_spatz_case0"
+        - "softmax_fp16_spatz_case1"
+        - "layernorm_fp16_spatz_case0"
+        - "layernorm_fp16_spatz_case2"
+        - "groupnorm_fp16_spatz_case0"
+        - "groupnorm_fp16_spatz_case1"
+        - "reducesum_fp16_spatz_case0"
+        # Deactivated until the SDK pins a MAGIA whose Spatz has the pulp-platform/spatz_vpu fixes
+        # (#43 widened-source tail mask, #40 FPU lane sync): MAGIA 66251c0 still pins spatz 3228a90.
+        # reducesum_fp16_spatz_case1 (vector path with a tail, hit by #43) and
+        # layernorm_fp16_spatz_case1 (7x320, +-inf on RTL, cause not yet pinned down). GVSoC runs both.
         # Passed on RTL in pipeline 123665 (one test per job), left out for now:
         # add mul relu gelu sigmoid transpose matmul conv2d conv2dgemm (_fp16_spatz),
         # test_fifo_async_overlap test_fifo_async_queue test_fifo_async_strided
@@ -324,7 +342,7 @@ magia_tiles_4_gvsoc_sim_spatz_CV32E40PX:
         - "test_mhsa_pipeopt4" 
         - "test_mhsa_pipeopt4_masked"
         # Spatz FP16 kernels (magia-kernels), bit-exact against tests/common/spatz_numerics.py
-        - "add_fp16_spatz mul_fp16_spatz relu_fp16_spatz binary_bcast_fp16_spatz gelu_fp16_spatz sigmoid_fp16_spatz softmax_fp16_spatz"
+        - "fp_probe_spatz add_fp16_spatz mul_fp16_spatz relu_fp16_spatz binary_bcast_fp16_spatz gelu_fp16_spatz sigmoid_fp16_spatz softmax_fp16_spatz"
         - "layernorm_fp16_spatz groupnorm_fp16_spatz group_normalize_fp16_spatz group_reductions_fp16_spatz reducesum_fp16_spatz globalaveragepool_fp16_spatz"
         - "maxpool2d_fp16_spatz transpose_fp16_spatz matmul_fp16_spatz gemm_fp16_spatz conv2d_fp16_spatz conv2dgemm_fp16_spatz"
         # MAPS/FIFO runtime and queued iDMA
