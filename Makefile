@@ -75,8 +75,9 @@ verilator_threads	?= 4
 # predating platform= keep working unchanged.
 hw_platform	:= $(if $(platform),$(platform),rtl)
 
-# Include fsync in RTL model
-fsync ?= 1 
+# Include fsync in RTL model. Also passed to the tests as -DFSYNC: tests that support it (e.g.
+# mm_is_2) use the software AMO barriers instead of FractalSync with fsync=0.
+fsync ?= 1
 
 # Simulator inputs, relative to the test build dir. Same contract for questasim
 # and verilator: both drive the magia_tb testbench in the MAGIA repo, so these
@@ -119,6 +120,10 @@ compiler 		?= LLVM
 tiles 			?= 4
 spatz			?= 1
 clear_bss		?= 0
+# 1 (default): crt0 initializes the software (AMO) barrier counters before main() on CV32E40X/PX
+# (amo_barrier_init(), see targets/magia/include/utils/barrier_utils.h). With 0, a program that
+# uses the barriers must call amo_barrier_init() itself, once, on every tile.
+amo_barrier		?= 1
 verbose			?= 0
 pulp_cores		?= 8
 
@@ -287,6 +292,8 @@ endif
 			 -DTESTPATH=$(test_path) \
 			 -DTEST_BUILD_BINARY_DIR=$(TEST_BUILD_BINARY_DIR) \
 			 -DCLEAR_BSS=$(clear_bss) \
+			 -DAMO_BARRIER=$(amo_barrier) \
+			 -DFSYNC=$(fsync) \
 			 -B $(CMAKE_BUILDDIR) $(if $(filter 1,$(verbose)),--trace-expand,)
 	$(CMAKE) --build $(CMAKE_BUILDDIR) $(if $(filter 1,$(verbose)),--verbose,) $(if $(test),--target $(test),) -- --no-print-directory
 

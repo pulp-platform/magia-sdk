@@ -38,18 +38,107 @@ instead of the FractalSync hardware. They follow the same fractal tree and aggre
 | `amo_barrier_global()` | every tile of the mesh | `fsync_sync_global()` |
 | `amo_barrier_row()` | the tiles of the calling tile's row | `fsync_sync_row()` |
 | `amo_barrier_column()` | the tiles of the calling tile's column | `fsync_sync_col()` |
-| `amo_barrier_h(id, aggr)`, `amo_barrier_v(id, aggr)` | the levels set in `aggr` of the horizontal or vertical tree | `fsync_sync_level()` |
+| `amo_barrier_level(level)` | the calling tile's group at `level` of the horizontal tree | `fsync_sync_level(level, 0)` |
+| `amo_barrier_diag()` | the tiles of the main diagonal | `fsync_sync_diag()` |
+| `amo_barrier_sync_h(ids, n, bid)`, `amo_barrier_sync_v(ids, n, bid)` | the `n` tiles listed in `ids`, on the horizontal or vertical tree | `fsync_sync(ids, n, dir, bid)` |
+| `amo_barrier_left()`, `amo_barrier_right()` | the calling tile and its left or right neighbour | `fsync_sync_left()`, `fsync_sync_right()` |
+| `amo_barrier_up()`, `amo_barrier_down()` | the calling tile and its upper or lower neighbour | `fsync_sync_up()`, `fsync_sync_down()` |
+| `amo_barrier_h(id, aggr)`, `amo_barrier_v(id, aggr)` | the levels set in `aggr` of the horizontal or vertical tree | `fsync(id, aggr)` |
+| `get_gid_h(level, id)`, `get_gid_v(level, id)` | (group id of tile `id` at `level`) | `fsync_getgroup_level()` |
 
-The header is not included by `tile.h`: include `utils/barrier_utils.h`. The barriers order memory
+Differences from FractalSync:
+
+- The barriers busy-wait until they are released: there is no event-unit or interrupt mode, so do
+  not call `eu_fsync_wait()` after them.
+- There are no dedicated neighbour links. Neighbours in different level-0 groups meet in the lowest
+  tree group that holds both (tiles 1 and 2 meet at level 2), and `amo_barrier_sync_*` has no
+  neighbour special case.
+- `amo_barrier_level()` only uses the horizontal tree. For the vertical one, call
+  `amo_barrier_v(id, 0xFFFFFFFF >> (31 - level))` with an odd id.
+- The ring and plain-neighbour barriers (`fsync_hnbr()`, `fsync_hring()` and their vertical
+  versions) have no counterpart.
+
+`tile.h` includes the header with `CV32E40PX` and `CV32E40X`. The barriers order memory
 (`fence rw, rw` on entry and exit), so data written before a barrier is visible to the other tiles
 after it. Data written by iDMA or RedMulE is not covered: wait for their completion first.
 
 The counters live in the top `AMO_BARRIER_SIZE` bytes (1 KiB) of each tile's L1, which `l1_alloc()`
-never hands out. The runtime does not initialize them: before the first barrier, every tile zeroes
-its own counters, executes `fence rw, rw`, and synchronizes once with `fsync_sync_global()`.
-`tests/magia/mesh/soft_barrier` does this, then checks global, row and column barriers back to
-back.
+never hands out. They are initialized by `amo_barrier_init()` (`targets/magia/src/amo_barrier.c`):
+each tile zeroes its own counters, then the tiles synchronize through flags in L2, which hold their
+initial value from the program image. This needs neither FractalSync nor atomics on L2. Who calls
+it depends on the `amo_barrier` build option (see [Usage](usage.md#build-and-tests)):
 
-Barrier ids must be lower than `AMO_BARRIER_IDS` (32); `amo_barrier_global()` uses id
-`MESH_Y_TILES`, so it does not fit a 32x32 mesh. On a 2x2 mesh, `amo_barrier_global()` and
-`amo_barrier_column()` share id 1 and must not overlap.
+- `amo_barrier=1` (default): with `CV32E40PX` and `CV32E40X`, `crt0` calls it on every tile before
+  `main()`, so the barriers can be used from the first line of `main()`. Every tile then enters
+  `main()` only after all the tiles have finished `crt0`, and every program pays a short start-up
+  cost (zeroing 1 KiB of L1 per tile, plus the flag exchange), even without using the barriers. Do
+  not call `amo_barrier_init()` again: it would zero the counters while other tiles may be using
+  them.
+- `amo_barrier=0`: `crt0` skips it, and a program that uses the barriers must call
+  `amo_barrier_init()` itself, once, on every tile, before the first barrier.
+
+`tests/magia/mesh/soft_barrier` checks a global, a row and a column barrier, each tile entering after
+a different delay; it calls `amo_barrier_init()` itself when built with `amo_barrier=0`, so it runs
+with both values.
+
+### Choosing FractalSync or software barriers
+
+The `fsync` build option, which includes FractalSync in the RTL model, is also passed to the
+compiler as the macro `FSYNC` (see [Usage](usage.md#build-and-tests)). A test can use it to pick
+its barriers, so that it runs on an RTL model built with `fsync=0`. `tests/magia/mesh/mm_is_2` does
+this:
+
+```c
+#if !FSYNC && !(defined(CV32E40X) || defined(CV32E40PX))
+#error "fsync=0 needs the AMO barriers (control_core=CV32E40X or CV32E40PX)"
+#endif
+
+#if FSYNC
+    fsync_init();
+#elif AMO_BARRIER != 1
+    amo_barrier_init();             // crt0 did not initialize the counters
+#endif
+    ...
+#if FSYNC
+    fsync_sync_global();
+#if STALLING == 0
+    eu_fsync_wait(WAIT_MODE);
+#endif
+#else
+    amo_barrier_global();           // busy-waits: no eu_fsync_wait()
+#endif
+```
+
+- With `fsync=1` (default) the test is unchanged: it uses FractalSync.
+- With `fsync=0` it uses the software barrier with the same group (`amo_barrier_global()` for
+  `fsync_sync_global()`, `amo_barrier_row()` for `fsync_sync_row()`, ...), and does not call
+  `fsync_init()`. It then needs `CV32E40PX` or `CV32E40X`; the `#error` stops a build for
+  `CV32E40P` instead of failing on undeclared functions.
+- If the counters are not initialized by `crt0` (`amo_barrier=0`), the test calls
+  `amo_barrier_init()` itself.
+
+Tests that call FractalSync without such a switch still need `fsync=1` on RTL. On GVSoC,
+FractalSync is always modelled, so both values run.
+
+Each counter is identified by the group's leader tile, the barrier id and the level; the horizontal
+and vertical trees share them. A barrier must bring exactly two tiles to each counter it uses, so
+two barriers that can reach the same counter must not run at the same time on different tiles. The
+ids keep instances of the same function apart, and keep horizontal (even) and vertical (odd)
+barriers apart where possible:
+
+| Function | Barrier id |
+|---|---|
+| `amo_barrier_global()` | `MESH_Y_TILES` (1 on a 2x2 mesh) |
+| `amo_barrier_row()`, `amo_barrier_left()`, `amo_barrier_right()` | `2 * (y % (MESH_Y_TILES / 2))` |
+| `amo_barrier_column()`, `amo_barrier_up()`, `amo_barrier_down()` | `2 * (x % (MESH_X_TILES / 2)) + 1` |
+| `amo_barrier_level(level)` | `level` |
+| `amo_barrier_diag()` | 0 |
+| `amo_barrier_sync_h()`, `amo_barrier_sync_v()` | `2 * bid`, `2 * bid + 1` |
+
+Different functions can share an id: for example `amo_barrier_level(0)`, `amo_barrier_diag()` and
+the row barrier of row 0 all use id 0. Do not run such barriers at the same time on disjoint groups
+of tiles; barriers on overlapping groups are safe in any order.
+
+Barrier ids must be lower than `AMO_BARRIER_IDS` (32), so `bid` must be lower than 16;
+`amo_barrier_global()` uses id `MESH_Y_TILES`, so it does not fit a 32x32 mesh. On a 2x2 mesh,
+`amo_barrier_global()` and `amo_barrier_column()` share id 1 and must not overlap.
