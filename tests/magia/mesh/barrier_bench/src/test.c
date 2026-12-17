@@ -14,35 +14,36 @@
 #define WAIT_MODE WFE
 
 /**
- * Compares the FractalSync barriers, the software AMO barriers (barrier_utils.h) and a barrier
- * built on the FlooNoC narrow collectives (noc_barrier() below: floo_narrow_sync_* then
- * floo_narrow_mcast_*) on the same groups: global, row and column.
+ * Compares four barriers on the same groups (global, row and column):
+ * - fsync: FractalSync, fsync_sync_*() then, with STALLING == 0, eu_fsync_wait(WFE);
+ * - amo: the software AMO barriers of barrier_utils.h;
+ * - noc: noc_barrier() below, floo_narrow_sync_*() to a leader, then floo_narrow_mcast_*() back;
+ * - noc-fence: floo_narrow_barrier_*(), one synchronization store, then a fence.
  *
- * All three are measured in the same binary, with the same code around them, with the cycle
- * counter of each tile (CSR mcycle, minus the cost of reading it), after WARMUP untimed barriers:
+ * All are measured in the same binary, with the same code around them, with the cycle counter of
+ * each tile (CSR mcycle, minus the cost of reading it), after WARMUP untimed barriers:
  * - back-to-back: average cycles per barrier over N_ITERS consecutive barriers, all tiles taking
  *   part (throughput, including the skew between tiles);
  * - late arrival: one tile per group arrives LATE_DELAY NOPs after the others, which are already
  *   waiting; the late tile measures from its entry to its exit, i.e. the barrier's own latency on
  *   the critical path. Every tile is the late one once per barrier type.
  *
- * FractalSync is used as in the other tests: fsync_sync_*() then, with STALLING == 0,
- * eu_fsync_wait(WFE); it does not order memory. The AMO and NoC barriers busy-wait and start with a
- * fence (the AMO barriers also end with one). The FractalSync figures are only meaningful if mcycle
- * keeps counting while a core sleeps in WFE: check that it does on the platform used.
+ * FractalSync does not order memory. The other barriers busy-wait and start with a fence (amo and
+ * noc-fence also end with one). The FractalSync figures are only meaningful if mcycle keeps
+ * counting while a core sleeps in WFE: check that it does on the platform used.
  *
- * With fsync=0 (no FractalSync in the RTL) only the AMO and NoC barriers are measured. Tile 0
- * prints, for each barrier, the minimum, average and maximum over the tiles.
+ * With fsync=0 (no FractalSync in the RTL) FractalSync is not measured. Tile 0 prints, for each
+ * barrier, the minimum, average and maximum over the tiles.
  */
 
-enum { IMPL_FSYNC, IMPL_AMO, IMPL_NOC, N_IMPL };
+enum { IMPL_FSYNC, IMPL_AMO, IMPL_NOC, IMPL_NOC_FENCE, N_IMPL };
 enum { BAR_GLOBAL, BAR_ROW, BAR_COLUMN, N_BAR };
 
 /* Per-tile results, in L2: each tile writes only its own entries. */
 static uint32_t res_b2b[N_IMPL][N_BAR][NUM_HARTS];
 static uint32_t res_late[N_IMPL][N_BAR][NUM_HARTS];
 
-static const char *impl_name[N_IMPL] = {"fsync", "amo", "noc"};
+static const char *impl_name[N_IMPL] = {"fsync", "amo", "noc", "noc-fence"};
 static const char *bar_name[N_BAR]   = {"global", "row", "column"};
 
 /**
@@ -98,6 +99,20 @@ static inline __attribute__((always_inline)) void barrier(int impl, int type, ui
 {
     if (impl == IMPL_NOC) {
         noc_barrier(type, hartid, epoch);
+        return;
+    }
+    if (impl == IMPL_NOC_FENCE) {
+        /* floo_narrow_barrier_*(): one synchronization store to the group leader, then a fence. */
+        uint32_t leader = (type == BAR_GLOBAL) ? 0
+                        : (type == BAR_ROW)    ? GET_ID(GET_Y_ID(hartid), 0)
+                                               : GET_ID(0, GET_X_ID(hartid));
+        uint32_t addr   = get_l1_base(leader) + NOC_BARRIER_OFFSET + 4 * type;
+        if (type == BAR_GLOBAL)
+            floo_narrow_barrier_mesh(addr);
+        else if (type == BAR_COLUMN)
+            floo_narrow_barrier_column(addr);
+        else
+            floo_narrow_barrier_row(addr);
         return;
     }
 #if FSYNC
@@ -224,6 +239,9 @@ int main(void)
     bench(IMPL_NOC, BAR_GLOBAL, hartid, ovh, epoch);
     bench(IMPL_NOC, BAR_ROW, hartid, ovh, epoch);
     bench(IMPL_NOC, BAR_COLUMN, hartid, ovh, epoch);
+    bench(IMPL_NOC_FENCE, BAR_GLOBAL, hartid, ovh, epoch);
+    bench(IMPL_NOC_FENCE, BAR_ROW, hartid, ovh, epoch);
+    bench(IMPL_NOC_FENCE, BAR_COLUMN, hartid, ovh, epoch);
 
     /* Results written before these barriers are visible to tile 0 after them (they fence). */
     amo_barrier_row();
