@@ -25,11 +25,15 @@
  * @brief MAGIA Collectives - Generic utilities for FlooNoC collective functionalities.
  *
  * Narrow (single 32-bit word) multicast and AND-synchronization over a row, a column or the
- * whole mesh. Each operation programs the collective mask (ROW_MASK / COLUMN_MASK / MESH_MASK)
- * and opcode (MULTICAST / LSBAND) registers, then stores the word to
- * COLLECTIVE_ADDR_OFFSET + addr_offset. The register and mask macros come from
- * addr_map/tile_addr_map.h and regs/tile_ctrl.h, which this header does not include itself
- * (include tile.h).
+ * whole mesh, and integer reductions over a row or a column. Each operation programs the
+ * collective mask (ROW_MASK / COLUMN_MASK / MESH_MASK) and opcode (MULTICAST / LSBAND / INT_*)
+ * registers, then stores the word to COLLECTIVE_ADDR_OFFSET + addr_offset.
+ *
+ * The hardware cannot reduce over the whole mesh in one operation: reduce over the columns, then
+ * over the row of the results (see tests/magia/mesh/narrow_reduce).
+ *
+ * The register and mask macros come from addr_map/tile_addr_map.h and regs/tile_ctrl.h, which this
+ * header does not include itself (include tile.h).
  */
 
 #ifndef COLLECTIVE_UTILS_H
@@ -144,6 +148,52 @@ static inline void floo_narrow_sync_mesh(uint32_t collective_word, uint32_t addr
 {
     floo_set_collective_mask(MESH_MASK);
     floo_set_collective_op(LSBAND);
+    mmio32(COLLECTIVE_ADDR_OFFSET + addr_offset) = collective_word;
+    // Compiler barrier
+    asm volatile("" ::: "memory");
+}
+
+/**
+ * @brief Reduction on a single row (ROW_MASK, reduce_op).
+ *
+ * Every tile of the destination tile's row calls this with the same addr_offset and reduce_op;
+ * the routers combine the words on their way, and a single word, the result, is written at
+ * addr_offset. There is no completion notification: the destination tile must know when the
+ * result has arrived, e.g. by polling a word it previously set to a value the result cannot take.
+ * Followed by a compiler memory barrier.
+ *
+ * @param[in] collective_word Tile-local 32-bit operand of the reduction
+ * @param[in] addr_offset     Destination address offset (added to COLLECTIVE_ADDR_OFFSET): the
+ *                            address of the result in the destination tile's L1
+ * @param[in] reduce_op       Reduction opcode: INT_ADD, INT_MUL, INT_MINS, INT_MINU, INT_MAXS or
+ *                            INT_MAXU (32-bit integers). The FP_* opcodes are disabled in the
+ *                            current RTL configuration.
+ */
+static inline void
+floo_narrow_reduce_row(uint32_t collective_word, uint32_t addr_offset, uint32_t reduce_op)
+{
+    floo_set_collective_mask(ROW_MASK);
+    floo_set_collective_op(reduce_op);
+    mmio32(COLLECTIVE_ADDR_OFFSET + addr_offset) = collective_word;
+    // Compiler barrier
+    asm volatile("" ::: "memory");
+}
+
+/**
+ * @brief Reduction on a single column (COLUMN_MASK, reduce_op).
+ *
+ * Same as floo_narrow_reduce_row(), over the destination tile's column.
+ *
+ * @param[in] collective_word Tile-local 32-bit operand of the reduction
+ * @param[in] addr_offset     Destination address offset (added to COLLECTIVE_ADDR_OFFSET): the
+ *                            address of the result in the destination tile's L1
+ * @param[in] reduce_op       Reduction opcode, see floo_narrow_reduce_row()
+ */
+static inline void
+floo_narrow_reduce_column(uint32_t collective_word, uint32_t addr_offset, uint32_t reduce_op)
+{
+    floo_set_collective_mask(COLUMN_MASK);
+    floo_set_collective_op(reduce_op);
     mmio32(COLLECTIVE_ADDR_OFFSET + addr_offset) = collective_word;
     // Compiler barrier
     asm volatile("" ::: "memory");

@@ -61,6 +61,12 @@ extern void eu_init();
  */
 extern uint32_t eu_pulp_wait(eu_wait_mode_t mode);
 
+/**
+ * @brief Check if PULP Cluster has completed, non-blocking.
+ * @return Non-zero if PULP Cluster completed.
+ */
+extern uint32_t eu_pulp_is_done();
+
 //=============================================================================
 // RedMulE-specific Event Functions
 //=============================================================================
