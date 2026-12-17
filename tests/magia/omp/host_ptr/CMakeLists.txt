@@ -18,8 +18,11 @@ omp_hero_kernels(${KERNELS_OBJ}
   ${CMAKE_CURRENT_LIST_DIR}/src/kernels_host_ptr.c)
 
 set(HOST_SRC ${CMAKE_CURRENT_LIST_DIR}/src/test_host_ptr.c)
+# rv32_host_* that check the upper half of the host addresses (replace the
+# weak ones of omptarget, see src/host_access_tagged.c)
+set(HOST_ACCESS_SRC ${CMAKE_CURRENT_LIST_DIR}/src/host_access_tagged.c)
 
-add_executable(${TEST_NAME} ${HOST_SRC} ${KERNELS_OBJ})
+add_executable(${TEST_NAME} ${HOST_SRC} ${HOST_ACCESS_SRC} ${KERNELS_OBJ})
 
 # Workaround for the CORE-V GCC xcvmem ICE: see OMP_ISA in omp/CMakeLists.txt.
 # UBSan (make build ubsan=1) on the host sources only.

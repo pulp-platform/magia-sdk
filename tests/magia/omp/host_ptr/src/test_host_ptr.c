@@ -114,6 +114,12 @@ static uintptr_t map_to(const void *host, uint32_t size)
     return dev;
 }
 
+// Host address as the device sees it: L2 address, HP_HOST_HI in the upper half
+static uint64_t hp_host_addr(uintptr_t dev)
+{
+    return ((uint64_t)HP_HOST_HI << 32) | (uint32_t)dev;
+}
+
 static uint32_t float_bits(float f)
 {
     union {
@@ -173,19 +179,24 @@ void fake_host_before(void)
             ((volatile float *)dst_dev)[i] = -1.0f;
         blk_dev = map_to(blk, sizeof blk);
 
-        // Pointer members: target addresses, zero-extended to 64 bits
+        // Pointer members: target addresses with HP_HOST_HI in the upper half,
+        // which every device access must keep (host_access_tagged.c)
         desc.n          = HP_N;
-        desc.src        = src_dev;
+        desc.src        = hp_host_addr(src_dev);
         desc.tag        = HP_TAG;
-        desc.dst        = dst_dev;
+        desc.dst        = hp_host_addr(dst_dev);
         desc.tagged     = HP_TAGGED;
         desc.magic      = HP_MAGIC;
-        desc.blk        = blk_dev;
-        desc.src_copy   = src_dev;
+        desc.blk        = hp_host_addr(blk_dev);
+        desc.src_copy   = hp_host_addr(src_dev);
         desc.out_status = 0;
         desc_dev        = map_to(&desc, sizeof desc);
 
-        offload_host_ptr(desc_dev, D_VAL, K_VAL, F_VAL);
+        hp_host_hi_checked  = 0;
+        hp_host_hi_errors   = 0;
+        hp_host_hi_err_addr = 0;
+        hp_host_hi_err_op   = "";
+        offload_host_ptr(hp_host_addr(desc_dev), D_VAL, K_VAL, F_VAL);
     }
 
     host_mbox_write(MBOX_DEVICE_STOP);
@@ -219,6 +230,14 @@ static int verify(void)
 
     // status first: one bit per device-side check
     errors += check("out_status", desc->out_status, HP_ST_ALL);
+    errors += check("hp_host_hi_checked (tagged host addresses)", hp_host_hi_checked, 1);
+    if (hp_host_hi_errors) {
+        const uint64_t a = hp_host_hi_err_addr;
+        printf("[host] FAIL host address upper half: %d accesses, first %s at 0x%08x%08x "
+               "(expected hi=0x%x in L2, 0 below)\n",
+               hp_host_hi_errors, hp_host_hi_err_op, (uint32_t)(a >> 32), (uint32_t)a, HP_HOST_HI);
+        errors++;
+    }
     errors += check("out_d (firstprivate double)", desc->out_d, dv.u);
     errors += check("out_k (firstprivate uint64_t)", desc->out_k, ~K_VAL);
     errors += check("out_f_bits (firstprivate float)", desc->out_f_bits, float_bits(F_VAL));
@@ -246,8 +265,9 @@ static int verify(void)
         }
     }
     if (!errors)
-        printf("[host] host_ptr: status 0x%x, %d elements, scalars and blocks OK\n",
-               desc->out_status, HP_N);
+        printf("[host] host_ptr: status 0x%x, %d elements, scalars and blocks OK, "
+               "host addresses with hi=0x%x\n",
+               desc->out_status, HP_N, HP_HOST_HI);
     return errors;
 }
 

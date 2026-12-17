@@ -35,6 +35,10 @@
 #define HP_NATIVE_VAL 0x5A5A1234u         // stored through a native pointer cast to __host
 #define HP_BLK_WORDS 16u                  // 64-byte blocks for memcpy / memmove / memset
 #define HP_BLKS      3u                   // blk[0] input, cleared; blk[1] = blk[0] + 1; blk[2] = blk[1]
+// Upper half of the host addresses given by the fake host (descriptor, src,
+// dst, blk): checked on every access by host_access_tagged.c. The RTEMS host
+// gives plain L2 addresses (upper half 0, no check).
+#define HP_HOST_HI   0x0000005Au
 
 // Bits of out_status, one per check done on the device by tile 0
 #define HP_ST_MAGIC   (1u << 0)  // 64-bit load through a __host pointer
@@ -102,5 +106,15 @@ static inline uint32_t hp_blk_value(uint32_t i)
 {
     return 0x01010101u * (i + 1u);
 }
+
+// host_access_tagged.c (built with GCC, called by the kernel and read by the
+// fake host): the upper half expected for L2 host addresses, 0 = no tag
+void hp_set_host_hi(uint32_t hi);
+#ifndef __HERO_DEV
+extern volatile uint32_t hp_host_hi_checked; // 1 once an access was checked against the tag
+extern volatile uint32_t hp_host_hi_errors;  // accesses with a lost or wrong upper half
+extern volatile uint64_t hp_host_hi_err_addr; // first of them
+extern const char *volatile hp_host_hi_err_op;
+#endif
 
 #endif // HOST_PTR_H

@@ -24,7 +24,9 @@
 //
 // The descriptor is in L2 and MAGIA ignores the upper 32 address bits
 // (rv32_host_api.c: no address extension yet), so the run checks the compiler side,
-// not an access to real host DRAM.
+// not an access to real host DRAM. The fake host puts HP_HOST_HI in the upper
+// half of the host addresses, and the rv32_host_* functions of the test
+// (host_access_tagged.c) check that every access gets it intact.
 
 #include <stdint.h>
 #include "host_ptr.h"
@@ -111,6 +113,10 @@ void dev_host_ptr(uint64_t desc, double d, uint64_t k, float f)
 {
     if (!desc)
         return;
+
+    // Upper half of the host addresses, checked by the rv32_host_* functions of
+    // the test (host_access_tagged.c): HP_HOST_HI from the fake host, 0 from RTEMS
+    hp_set_host_hi((uint32_t)(desc >> 32));
 
     struct hp_desc __host *dsc = (struct hp_desc __host *)desc;
 
