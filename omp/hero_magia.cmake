@@ -98,13 +98,80 @@ set(HERO_MAGIA_LLC_ATTR "+m,+c,+zfinx,+zhinxmin,+xcvalu,+xcvbi,+xcvbitmanip,+xcv
 set(HERO_MAGIA_SYSROOT "${HERO_INSTALL}/rv32imafd-ilp32d/riscv32-unknown-elf"
     CACHE PATH "Device sysroot for the HERO clang (headers only)")
 
+# ---------------------------------------------------------------------------
+# Toolchain for the device kernels: `make build omp_tc=hero15|llvm23`
+# (cmake -DOMP_TOOLCHAIN=...).
+#   llvm23 (default): clang and llc of the CV32 LLVM 23 toolchain (CV32_LLVM_INSTALL),
+#     built with the mixed data model patches 0001-0006 (64-bit host /
+#     32-bit RV32 device). They replace the HERO chain:
+#       - 64-bit host -> 32-bit device offloading (0003): no HERO driver
+#       - kernel arguments as 64-bit slots (0005): same buffer as the
+#         OmpKernelWrapper wrapper, the kernel takes a pointer to it
+#       - host pointer legalizer in llc (0001, 0002): replaces
+#         OmpHostPointerLegalizer, only for __host pointers
+#       - __host/__device predefined (0006): __device is empty
+#     Unqualified pointers are native 32-bit device pointers (with HERO they
+#     are 64-bit host pointers): fine for MAGIA, where mapped data are in L2.
+#     The offload table is in "llvm_offload_entries" (OMP_TC_LLVM23 in
+#     omp_offload_entries.h, targets/magia/link.ld).
+#     HERO_INSTALL is not used.
+#   hero15: HERO LLVM 15 clang + hc-omp-pass, then the CV32 llc (previous
+#     default, kept for comparison).
+# ---------------------------------------------------------------------------
+set(OMP_TOOLCHAIN "llvm23" CACHE STRING "Toolchain for the OpenMP device kernels (hero15|llvm23)")
+set_property(CACHE OMP_TOOLCHAIN PROPERTY STRINGS hero15 llvm23)
+if(NOT OMP_TOOLCHAIN MATCHES "^(hero15|llvm23)$")
+  message(FATAL_ERROR "[MAGIA-SDK] OMP_TOOLCHAIN='${OMP_TOOLCHAIN}': use hero15 or llvm23")
+endif()
+
+set(OMP_LLVM23_CLANG "${CV32_LLVM_INSTALL}/bin/clang" CACHE INTERNAL "")
+set(OMP_LLVM23_DEV_TRIPLE "riscv32-unknown-elf" CACHE INTERNAL "")
+# Host side of the kernel sources: compiled only to get the offload metadata
+# (kernel names), then discarded (--offload-device-only).
+# TODO(RTEMS host): use the RTEMS triple once the host side is used.
+set(OMP_LLVM23_HOST_TRIPLE "riscv64-unknown-elf" CACHE INTERNAL "")
+# Headers only (stdint.h, stdio.h declarations): newlib of the SDK GCC, i.e.
+# the GCC found by the toolchain file (CMAKE_C_COMPILER, resolved from PATH).
+# Nothing is hard-coded: the path is asked to that GCC at configure time
+# (-print-sysroot), with <gcc prefix>/../<triple> as fallback, e.g.
+# ~/riscv-corev/bin/riscv64-unknown-elf-gcc -> ~/riscv-corev/riscv64-unknown-elf.
+# Override with -DOMP_LLVM23_SYSROOT=<dir containing include/stdio.h>.
+if(NOT DEFINED CACHE{OMP_LLVM23_SYSROOT})
+  execute_process(COMMAND ${CMAKE_C_COMPILER} -print-sysroot
+                  OUTPUT_VARIABLE _omp_sysroot OUTPUT_STRIP_TRAILING_WHITESPACE
+                  ERROR_QUIET RESULT_VARIABLE _omp_rc)
+  if(NOT _omp_rc EQUAL 0 OR NOT EXISTS "${_omp_sysroot}/include/stdio.h")
+    get_filename_component(_omp_gcc_dir "${CMAKE_C_COMPILER}" DIRECTORY)
+    get_filename_component(_omp_gcc_name "${CMAKE_C_COMPILER}" NAME)
+    string(REGEX REPLACE "-gcc(-[0-9.]+)?$" "" _omp_gcc_prefix "${_omp_gcc_name}")
+    get_filename_component(_omp_sysroot "${_omp_gcc_dir}/../${_omp_gcc_prefix}" ABSOLUTE)
+  endif()
+  set(OMP_LLVM23_SYSROOT "${_omp_sysroot}"
+      CACHE PATH "Device sysroot for the LLVM 23 clang (headers only)")
+endif()
+if(OMP_TOOLCHAIN STREQUAL "llvm23" AND NOT EXISTS "${OMP_LLVM23_SYSROOT}/include/stdio.h")
+  message(WARNING "[MAGIA-SDK] OMP_LLVM23_SYSROOT='${OMP_LLVM23_SYSROOT}' has no include/stdio.h: "
+                  "the OpenMP kernels will not compile. Pass -DOMP_LLVM23_SYSROOT=<newlib dir>.")
+endif()
+# Full SDK ISA and CPU, also to clang: it writes them in the target-features
+# of each function, which llc uses instead of -mattr.
+set(OMP_LLVM23_MARCH "${ISA}" CACHE INTERNAL "")
+
 # Read by tests/magia/omp to decide whether to build the tests: the whole chain
-# (HERO clang + hc-omp-pass and the CV32 llc) must be there
-if(EXISTS "${HERO_CLANG}" AND EXISTS "${HERO_HOP}" AND EXISTS "${HERO_LLC}")
+# must be there (hero15: HERO clang + hc-omp-pass and the CV32 llc;
+# llvm23: clang and llc of the CV32 LLVM 23)
+if(OMP_TOOLCHAIN STREQUAL "llvm23")
+  if(EXISTS "${OMP_LLVM23_CLANG}" AND EXISTS "${HERO_LLC}")
+    set(HERO_FOUND TRUE CACHE INTERNAL "HERO toolchain found")
+  else()
+    set(HERO_FOUND FALSE CACHE INTERNAL "HERO toolchain found")
+  endif()
+elseif(EXISTS "${HERO_CLANG}" AND EXISTS "${HERO_HOP}" AND EXISTS "${HERO_LLC}")
   set(HERO_FOUND TRUE CACHE INTERNAL "HERO toolchain found")
 else()
   set(HERO_FOUND FALSE CACHE INTERNAL "HERO toolchain found")
 endif()
+message(STATUS "[MAGIA-SDK] OpenMP device toolchain : ${OMP_TOOLCHAIN} (found: ${HERO_FOUND})")
 
 # Device headers shared by all kernels (hero_64_magia.h)
 set(HERO_OMP_INCLUDE "${CMAKE_CURRENT_LIST_DIR}/include" CACHE INTERNAL "")
@@ -118,9 +185,54 @@ set(HERO_OMP_INCLUDE "${CMAKE_CURRENT_LIST_DIR}/include" CACHE INTERNAL "")
 #   4) OmpHostPointerLegalizer   -> <base>-hero1.TMP.2.ll (host accesses -> hero_load/store)
 #   5) llc                       -> <out_obj>             (rv32imc)
 # Intermediate files are kept in the test build directory for inspection.
+#
+# With OMP_TOOLCHAIN=llvm23 the chain is (same <out_obj>):
+#   1) clang 23 --offload-device-only -S -emit-llvm -> <base>-llvm23.ll (device only)
+#   2) llc (same as step 5 above)                   -> <out_obj>
 function(omp_hero_kernels out_obj src)
   get_filename_component(base "${src}" NAME_WE)
   set(b "${CMAKE_CURRENT_BINARY_DIR}/${base}")
+
+  if(OMP_TOOLCHAIN STREQUAL "llvm23")
+    set(dev ${OMP_LLVM23_DEV_TRIPLE})
+    # -Xopenmp-target: device compilation only. __HERO_DEV is kept so that the
+    # kernel sources stay shared with the HERO chain.
+    set(dev_flags
+      -Xopenmp-target=${dev} -march=${OMP_LLVM23_MARCH}
+      -Xopenmp-target=${dev} -mcpu=cv32e40p
+      -Xopenmp-target=${dev} -D__HERO_DEV
+      -Xopenmp-target=${dev} -I${HERO_OMP_INCLUDE}
+    )
+    foreach(inc_dir ${ARGN})
+      list(APPEND dev_flags -Xopenmp-target=${dev} -I${inc_dir})
+    endforeach()
+    foreach(f ${MAGIA_UBSAN_FLAGS})
+      list(APPEND dev_flags -Xopenmp-target=${dev} ${f})
+    endforeach()
+
+    # -Wno-unused-value: the "(volatile T)x;" statements of the HERO kernels
+    add_custom_command(
+      OUTPUT  ${b}-llvm23.ll
+      COMMAND ${OMP_LLVM23_CLANG} -fopenmp -fopenmp-targets=${dev} --offload-device-only
+              -target ${OMP_LLVM23_HOST_TRIPLE} --sysroot=${OMP_LLVM23_SYSROOT}
+              -S -emit-llvm -O2 -Wno-unused-value ${dev_flags}
+              ${src} -o ${b}-llvm23.ll
+      DEPENDS ${src} ${HERO_OMP_INCLUDE}/hero_64_magia.h
+      IMPLICIT_DEPENDS C ${src}
+      COMMENT "[LLVM23] clang -fopenmp --offload-device-only ${base}.c"
+      VERBATIM)
+
+    add_custom_command(
+      OUTPUT  ${out_obj}
+      COMMAND ${HERO_LLC} -filetype=obj -mattr=${HERO_MAGIA_LLC_ATTR} ${HERO_LLC_FLAGS}
+              ${b}-llvm23.ll -o ${out_obj}
+      DEPENDS ${b}-llvm23.ll
+      COMMENT "[LLVM23] llc -> ${base}.o"
+      VERBATIM)
+
+    set_source_files_properties(${out_obj} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+    return()
+  endif()
 
   set(dev_flags
     --hero1-sysroot=${HERO_MAGIA_SYSROOT}

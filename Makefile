@@ -103,6 +103,9 @@ spatz			?= 1
 ubsan			?= 0
 # 1: OpenMP tests with the fake host on tile 0 (GVSoC alone, no RTEMS host)
 omp_self_test	?= 0
+# Toolchain for the OpenMP device kernels (omp/hero_magia.cmake): llvm23 (default) = clang and
+# llc of the CV32 LLVM 23 (CV32_LLVM_INSTALL); hero15 = HERO LLVM 15 clang + hc-omp-pass + CV32 llc
+omp_tc			?= llvm23
 clear_bss		?= 0
 # 1 (default): dummy load after every vector store in the Spatz tasks (RTL VFU/VLSU deadlock workaround,
 # see targets/magia/include/utils/spatz_vst_fence.h)
@@ -245,6 +248,7 @@ endif
 			 -DSPATZ_TESTS=$(spatz) \
 			 -DUBSAN=$(ubsan) \
 			 -DOMP_SELF_TEST=$(if $(filter 1,$(omp_self_test)),ON,OFF) \
+			 -DOMP_TOOLCHAIN=$(omp_tc) \
 			 -DSPATZ_VST_FENCE=$(spatz_vst_fence) \
 			 -DSPATZ_FPU_FENCE=$(spatz_fpu_fence) \
 			 -DSPATZ_VLD_FENCE=$(spatz_vld_fence) \

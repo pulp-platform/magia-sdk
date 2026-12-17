@@ -145,6 +145,8 @@ SECTIONS
         . = ALIGN(4);
         *(.rodata);
         *(.rodata.*)
+        /* Names of the offload entries (LLVM 23 clang, omp_tc=llvm23) */
+        *(.llvm.rodata.offloading)
     } > dataram :data
 
     /* OpenMP offload table (HERO clang): one entry per "#pragma omp target"
@@ -156,6 +158,14 @@ SECTIONS
     omp_offloading_entries : {
         . = ALIGN(4);
         KEEP(*(omp_offloading_entries))
+    } > dataram :data
+
+    /* Same table when the kernels are compiled by the LLVM 23 clang
+     * (omp_tc=llvm23, omp/hero_magia.cmake): since LLVM 20 the section is
+     * llvm_offload_entries and its entries are 8-byte aligned. */
+    llvm_offload_entries : {
+        . = ALIGN(8);
+        KEEP(*(llvm_offload_entries))
     } > dataram :data
 
     .shbss :

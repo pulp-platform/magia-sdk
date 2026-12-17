@@ -41,15 +41,8 @@ static inline int fast_rand(void)
 // Kernel lookup (see test_offload.c). The kernel is found by the name of the
 // host function that contains the #pragma omp target: "..._axpy_l<line>".
 // ---------------------------------------------------------------------------
-struct tgt_offload_entry { // device-side %struct.__tgt_offload_entry (32 bit, 20 bytes)
-    void *addr;
-    char *name;
-    uint32_t size;
-    int32_t flags;
-    int32_t reserved;
-};
-extern struct tgt_offload_entry __start_omp_offloading_entries[];
-extern struct tgt_offload_entry __stop_omp_offloading_entries[];
+// Offload table: layout and section depend on the toolchain (omp_tc)
+#include "omp_offload_entries.h"
 
 static int contains(const char *s, const char *sub)
 {
@@ -69,8 +62,8 @@ static kernel_t find_kernel(const char *func)
 {
     printf("[host] omp_offloading_entries table:\n");
     kernel_t k = 0;
-    for (struct tgt_offload_entry *e = __start_omp_offloading_entries;
-         e < __stop_omp_offloading_entries;
+    for (struct tgt_offload_entry *e = OMP_ENTRIES_BEGIN;
+         e < OMP_ENTRIES_END;
          e++) {
         printf("[host]   0x%08x %s\n", (uint32_t)(uintptr_t)e->addr, e->name);
         if (contains(e->name, func))

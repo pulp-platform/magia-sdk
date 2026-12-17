@@ -46,16 +46,8 @@ typedef void (*kernel_t)(uint64_t); // wrapper signature (OmpKernelWrapper)
 // __omp_offloading_* addresses from the MAGIA ELF symbol table (e.g. in the ELF loader).
 // ===========================================================================
 
-struct tgt_offload_entry { // device-side %struct.__tgt_offload_entry (32 bit, 20 bytes)
-    void *addr;            // wrapper address
-    char *name;            // "__omp_offloading_<id>_regions_l<pragma line>"
-    uint32_t size;
-    int32_t flags;
-    int32_t reserved;
-};
-// Defined by the linker for the "omp_offloading_entries" section
-extern struct tgt_offload_entry __start_omp_offloading_entries[];
-extern struct tgt_offload_entry __stop_omp_offloading_entries[];
+// Offload table: layout and section depend on the toolchain (omp_tc)
+#include "omp_offload_entries.h"
 
 // The 3 regions are all in the host function regions() of src/kernels_omp.c,
 // so their names differ only by the line of the #pragma ("_regions_l<line>").
@@ -90,8 +82,8 @@ static void resolve_kernels(kernel_t *nop, kernel_t *map_to, kernel_t *map_tofro
     int n = 0;
 
     printf("[host] omp_offloading_entries table:\n");
-    for (struct tgt_offload_entry *e = __start_omp_offloading_entries;
-         e < __stop_omp_offloading_entries;
+    for (struct tgt_offload_entry *e = OMP_ENTRIES_BEGIN;
+         e < OMP_ENTRIES_END;
          e++) {
         printf("[host]   0x%08x %s\n", (uint32_t)(uintptr_t)e->addr, e->name);
         int l = region_line(e->name);

@@ -39,6 +39,12 @@ if(OMP_SELF_TEST)
   target_compile_definitions(omptarget PRIVATE OFFLOAD_SELF_TEST)
 endif()
 
+# Kernels from the LLVM 23 clang (make build omp_tc=llvm23): PUBLIC so that the
+# fake hosts (test_*.c) read the llvm_offload_entries table (omp_offload_entries.h)
+if(OMP_TOOLCHAIN STREQUAL "llvm23")
+  target_compile_definitions(omptarget PUBLIC OMP_TC_LLVM23)
+endif()
+
 # Use the include dirs and compile options of `runtime` without linking it:
 # runtime lists crt0.S and io.c as PUBLIC sources, so linking it here would
 # compile them into omptarget and again into the test (duplicate symbols).
