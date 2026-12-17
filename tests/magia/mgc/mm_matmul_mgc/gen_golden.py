@@ -18,7 +18,7 @@ import os
 
 import numpy as np
 
-M, N, K = 64, 256, 64
+M, N, K = 52, 64, 296
 SEED = 42
 
 OUTPUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "include", "test.h")

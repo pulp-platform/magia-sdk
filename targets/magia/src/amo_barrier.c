@@ -24,9 +24,9 @@
  * Placed in `.data` on purpose: the zeros come from the program image, loaded before the cores
  * start. In `.bss` they could be cleared by hart 0 in crt0 after another tile already set its flag.
  */
-static volatile uint32_t amo_barrier_ready[NUM_HARTS]   __attribute__((section(".data"))) = {0};
+static volatile uint32_t amo_barrier_ready[NUM_HARTS] __attribute__((section(".data"))) = {0};
 /** @brief Set by tile 0 once every tile has set its amo_barrier_ready flag (see above). */
-static volatile uint32_t amo_barrier_start              __attribute__((section(".data"))) = 0;
+static volatile uint32_t amo_barrier_start __attribute__((section(".data"))) = 0;
 
 void amo_barrier_init(void)
 {
@@ -41,10 +41,12 @@ void amo_barrier_init(void)
     // 2. Raise the barrier ready and wait for the start
     if (hartid != 0) {
         amo_barrier_ready[hartid] = 1;
-        while (amo_barrier_start == 0);
+        while (amo_barrier_start == 0)
+            ;
     } else {
         for (uint32_t t = 1; t < NUM_HARTS; t++)
-            while (amo_barrier_ready[t] == 0);
+            while (amo_barrier_ready[t] == 0)
+                ;
         amo_barrier_start = 1;
     }
     asm volatile("fence rw, rw" ::: "memory");

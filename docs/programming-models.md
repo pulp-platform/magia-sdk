@@ -1,4 +1,4 @@
-# Programming models: mglib, mgc and software barriers
+# Programming models: mglib, mgc, software barriers and NoC collectives
 
 Besides the HAL and driver APIs (`hal/`, `drivers/`), tests can be written at two higher levels:
 
@@ -142,3 +142,42 @@ of tiles; barriers on overlapping groups are safe in any order.
 Barrier ids must be lower than `AMO_BARRIER_IDS` (32), so `bid` must be lower than 16;
 `amo_barrier_global()` uses id `MESH_Y_TILES`, so it does not fit a 32x32 mesh. On a 2x2 mesh,
 `amo_barrier_global()` and `amo_barrier_column()` share id 1 and must not overlap.
+
+## FlooNoC narrow collectives
+
+The routers of the narrow NoC can replicate a write to a group of tiles, or merge the writes of a
+group into one. `targets/magia/include/utils/collective_utils.h` (included by `tile.h`) wraps them
+for a single 32-bit word:
+
+| Function | Group | What happens |
+|---|---|---|
+| `floo_narrow_mcast_row/column/mesh(word, addr)` | row, column or mesh | One tile writes `word`; every tile of the group receives it at the same L1 offset. |
+| `floo_narrow_sync_row/column/mesh(word, addr)` | row, column or mesh | Every tile of the group writes to `addr`; the destination receives a single write once all of them have written, with bit 0 equal to the AND of their bit 0. |
+| `floo_narrow_reduce_row/column(word, addr, op)` | row or column | Every tile of the group writes its operand to `addr`; the destination receives the reduction. |
+
+`addr` is a full L1 address (for example `get_l1_base(dst) + offset`). Its tile bits select the
+destination and, with the mask, the group: the group is the destination's row, column or the whole
+mesh. Every tile of a sync or reduction group must use the same `addr` and `op`.
+
+Each wrapper programs the tile's collective mask and opcode registers (`COLLECTIVE_MASK_OFFSET`,
+`COLLECTIVE_OP_OFFSET`, also `floo_set_collective_mask()` and `floo_set_collective_op()`), then
+stores the word to `COLLECTIVE_ADDR_OFFSET + addr`. Only stores to that `0xB...` window are
+collectives, and they use the values left in the two registers, so nothing must change them in
+between (for example an interrupt handler issuing other collectives).
+
+Reductions:
+
+- `op` is `INT_ADD`, `INT_MUL`, `INT_MINS`, `INT_MINU`, `INT_MAXS` or `INT_MAXU` (32-bit integers;
+  `INT_MUL` keeps the low 32 bits). The `FP_*` opcodes exist but are disabled in the MAGIA RTL.
+- There is no reduction over the whole mesh in one operation: reduce over the columns, then reduce
+  the partial results over a row.
+- The destination is not notified. It must know when the result has arrived, for example by
+  setting the word to a value the result cannot take and polling it.
+
+Stores are posted: a sender continues right after issuing one and does not know when the
+destination has received it.
+
+`tests/magia/mesh/narrow_mcast`, `narrow_sync` and `narrow_reduce` test the three operations on
+every group. `narrow_reduce` runs each integer opcode on a row, a column and the mesh (in two
+steps), with a different operand on every tile, and checks the result against a software
+reference. These tests use FractalSync between the steps, so they need `fsync=1` on RTL.
