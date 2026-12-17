@@ -85,39 +85,15 @@ with both values.
 
 The `fsync` build option, which includes FractalSync in the RTL model, is also passed to the
 compiler as the macro `FSYNC` (see [Usage](usage.md#build-and-tests)). A test can use it to pick
-its barriers, so that it runs on an RTL model built with `fsync=0`. `tests/magia/mesh/mm_is_2` does
-this:
+its barriers, so that it runs on an RTL model built with `fsync=0`. Two replacements are available:
 
-```c
-#if !FSYNC && !(defined(CV32E40X) || defined(CV32E40PX))
-#error "fsync=0 needs the AMO barriers (control_core=CV32E40X or CV32E40PX)"
-#endif
+- the FlooNoC barriers, `floo_narrow_barrier_*()` (see
+  [FlooNoC narrow collectives](#floonoc-narrow-collectives)): they work with every control core and
+  need no initialization, only a word that every tile of the group passes as the address;
+- the AMO barriers above: they need `CV32E40PX` or `CV32E40X`, and `amo_barrier_init()` when
+  `amo_barrier=0`.
 
-#if FSYNC
-    fsync_init();
-#elif AMO_BARRIER != 1
-    amo_barrier_init();             // crt0 did not initialize the counters
-#endif
-    ...
-#if FSYNC
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
-#else
-    amo_barrier_global();           // busy-waits: no eu_fsync_wait()
-#endif
-```
-
-- With `fsync=1` (default) the test is unchanged: it uses FractalSync.
-- With `fsync=0` it uses the software barrier with the same group (`amo_barrier_global()` for
-  `fsync_sync_global()`, `amo_barrier_row()` for `fsync_sync_row()`, ...), and does not call
-  `fsync_init()`. It then needs `CV32E40PX` or `CV32E40X`; the `#error` stops a build for
-  `CV32E40P` instead of failing on undeclared functions.
-- If the counters are not initialized by `crt0` (`amo_barrier=0`), the test calls
-  `amo_barrier_init()` itself.
-
-Tests that call FractalSync without such a switch still need `fsync=1` on RTL. On GVSoC,
+Tests that call FractalSync still need `fsync=1` on RTL. On GVSoC,
 FractalSync is always modelled, so both values run.
 
 Each counter is identified by the group's leader tile, the barrier id and the level; the horizontal
@@ -154,10 +130,11 @@ for a single 32-bit word:
 | `floo_narrow_mcast_row/column/mesh(word, addr)` | row, column or mesh | One tile writes `word`; every tile of the group receives it at the same L1 offset. |
 | `floo_narrow_sync_row/column/mesh(word, addr)` | row, column or mesh | Every tile of the group writes to `addr`; the destination receives a single write once all of them have written, with bit 0 equal to the AND of their bit 0. |
 | `floo_narrow_reduce_row/column(word, addr, op)` | row or column | Every tile of the group writes its operand to `addr`; the destination receives the reduction. |
+| `floo_narrow_barrier_row/column/mesh(addr)` | row, column or mesh | Barrier: every tile of the group returns once all of them have called it. |
 
 `addr` is a full L1 address (for example `get_l1_base(dst) + offset`). Its tile bits select the
 destination and, with the mask, the group: the group is the destination's row, column or the whole
-mesh. Every tile of a sync or reduction group must use the same `addr` and `op`.
+mesh. Every tile of a sync, reduction or barrier group must use the same `addr` (and `op`).
 
 Each wrapper programs the tile's collective mask and opcode registers (`COLLECTIVE_MASK_OFFSET`,
 `COLLECTIVE_OP_OFFSET`, also `floo_set_collective_mask()` and `floo_set_collective_op()`), then
@@ -177,7 +154,27 @@ Reductions:
 Stores are posted: a sender continues right after issuing one and does not know when the
 destination has received it.
 
+Barriers: the write response of a synchronization store reaches each sender only once every tile
+of the group has stored. `floo_narrow_barrier_*()` issues a synchronization store and then a
+`fence`, which waits for that response, so each tile is held until the whole group has arrived.
+A `fence` before the store also makes it a memory barrier, like the AMO barriers: what a tile wrote
+before the barrier is visible to the others after it (except data written by iDMA or RedMulE: wait
+for their completion first). The core stalls in the `fence`; there is no event-unit mode.
+The word at `addr` is overwritten by every barrier, so do not keep data there.
+
+The tile holding the word affects the latency: the last tile to arrive is released after its store
+has reached that tile and the response has come back, so the cost grows with the number of router
+hops between them. A tile in the middle of the group (for a mesh barrier, a central tile such as
+`GET_ID(MESH_Y_TILES / 2, MESH_X_TILES / 2)`; for a row or column barrier, its middle tile) keeps
+the farthest tile closest, while a corner tile such as tile 0 is the slowest choice on meshes larger
+than 2x2.
+
 `tests/magia/mesh/narrow_mcast`, `narrow_sync` and `narrow_reduce` test the three operations on
 every group. `narrow_reduce` runs each integer opcode on a row, a column and the mesh (in two
 steps), with a different operand on every tile, and checks the result against a software
 reference. These tests use FractalSync between the steps, so they need `fsync=1` on RTL.
+
+`tests/magia/mesh/narrow_barrier` checks the three barriers: in every round each tile writes the
+round number into its L1, enters the barrier, and checks that every tile of its group has written
+it, once with one tile of each group arriving late (each tile in turn) and then back to back. It
+does not use FractalSync.
