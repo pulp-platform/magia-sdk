@@ -20,6 +20,7 @@ add_library(omptarget OBJECT
   src/omptarget_magia.c
   src/sw_mailbox.c
   src/kmp_magia.c
+  src/rv32_host_api.c   # rv32_host_load/store_uintN: __host pointers (omp_tc=llvm23)
 )
 
 target_include_directories(omptarget PUBLIC include)

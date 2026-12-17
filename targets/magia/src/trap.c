@@ -19,6 +19,8 @@
  *
  *   MAGIA_EXIT_TRAP | (mcause & 0x1f) [| 0x20 for an interrupt]   0x700..0x73f
  *   MAGIA_EXIT_UBSAN (ubsan_minimal.c, unrecoverable check)        0x6ff
+ *   MAGIA_EXIT_HOST_ADDR (omp/src/rv32_host_api.c, __host access
+ *                         above 4 GiB: MAGIA has no address extension) 0x6fe
  *
  * printf() is not used: it is ~12 KB of the 32 KB instrram and the handler must
  * also work in tests that do not link it. This file must NOT be built with

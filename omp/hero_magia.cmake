@@ -222,9 +222,16 @@ function(omp_hero_kernels out_obj src)
       COMMENT "[LLVM23] clang -fopenmp --offload-device-only ${base}.c"
       VERBATIM)
 
+    # -riscv-host-pointers: llc replaces the data layout of the .ll with the
+    # one of its target machine, which has address space 1 (__host pointers)
+    # 64 bits wide only with this option (clang sets it through
+    # TargetOptions::OffloadHostPointers, llc cannot). Without it __host
+    # pointers silently become 32-bit and the host pointer legalizer
+    # (patch 0002) does nothing: see tests/magia/omp/host_ptr.
     add_custom_command(
       OUTPUT  ${out_obj}
       COMMAND ${HERO_LLC} -filetype=obj -mattr=${HERO_MAGIA_LLC_ATTR} ${HERO_LLC_FLAGS}
+              -riscv-host-pointers
               ${b}-llvm23.ll -o ${out_obj}
       DEPENDS ${b}-llvm23.ll
       COMMENT "[LLVM23] llc -> ${base}.o"
