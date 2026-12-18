@@ -19,7 +19,7 @@
 #define REPEATS        1           // reduced from 64 to avoid counter issues
 #define DMA_CHUNK_SIZE 0x4000      // 16 KB per DMA chunk (safe)
 
-#define L2_SRC_BASE    0xCC040000
+#define L2_SRC_BASE    (L2_BASE + 0x40000)
 
 int main(void)
 {

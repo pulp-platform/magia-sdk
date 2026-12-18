@@ -39,7 +39,7 @@ int main(void)
     /**
      * 1. Word address in this tile's L1.
      */
-    uint32_t floo_mcast_addr = get_l1_base(hartid) + MEM_OFFSET;
+    uint32_t floo_mcast_addr = get_l1_base(hartid) + NARROW_COLL_L1_OFFSET + MEM_OFFSET;
     uint32_t n_errors        = 0;
     uint32_t receiver        = 0;
 
@@ -55,7 +55,7 @@ int main(void)
 #endif
 
     if (hartid == SOURCE_HART_ID)
-        floo_narrow_mcast_mesh(BROADCAST_WORD, floo_mcast_addr);
+        floo_narrow_mcast_mesh(BROADCAST_WORD, hartid, MEM_OFFSET);
     else if (receiver) {
         while (mmio32(floo_mcast_addr) != BROADCAST_WORD)
             ;
@@ -90,7 +90,7 @@ int main(void)
 #endif
 
     if (hartid == SOURCE_HART_ID)
-        floo_narrow_mcast_row(BROADCAST_WORD, floo_mcast_addr);
+        floo_narrow_mcast_row(BROADCAST_WORD, hartid, MEM_OFFSET);
     else if (receiver) {
         while (mmio32(floo_mcast_addr) != BROADCAST_WORD)
             ;
@@ -125,7 +125,7 @@ int main(void)
 #endif
 
     if (hartid == SOURCE_HART_ID)
-        floo_narrow_mcast_column(BROADCAST_WORD, floo_mcast_addr);
+        floo_narrow_mcast_column(BROADCAST_WORD, hartid, MEM_OFFSET);
     else if (receiver) {
         while (mmio32(floo_mcast_addr) != BROADCAST_WORD)
             ;

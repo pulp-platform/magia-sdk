@@ -257,7 +257,7 @@ typedef enum {
 // Collective Utility defines
 //=============================================================================
 
-#define MASK_OFFSET                   20
+#define MASK_OFFSET                   21
 
 #define MULTICAST                     1
 #define LSBAND                        2

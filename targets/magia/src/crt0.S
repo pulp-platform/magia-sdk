@@ -20,6 +20,8 @@
  *          Francesco Conti, ETHZ & UNIBO
  */
 
+#include "addr_map/tile_addr_map.h"
+
   .section .text
   .global _start
 _start:
@@ -94,9 +96,9 @@ skip_bss_clear:
   bltu    t0, t1, 2b
 3:
 
-  /* Stack initialization: top of the CV32 stack band (0x14000), grows down.
+  /* Stack initialization: top of the CV32 stack band (link.ld), grows down.
    * Must use _stack_start (region top), NOT `stack` (region bottom + _min_stack),
-   * otherwise sp starts near the floor and underflows past 0x10000. */
+   * otherwise sp starts near the floor and underflows past STACK_START. */
   la   x2, _stack_start
 
 .section .text
@@ -125,14 +127,14 @@ _fini:
 exit:
  csrr    a0, mhartid 
  andi    s0, s0, 0x7ff
- li      a1, 0xCCff0000
+ li      a1, TEST_END_ADDR
  li      a2, 0x800
  xor     s0, s0, a2
  add     a1, a1, a0
  add     a1, a1, a0
  sh      s0, 0(a1)
 #if CV32E40P == 1
- li      a1, 0x00000738
+ li      a1, EU_CORE_EVENT_WAIT
  cv.elw	 zero, 0(a1)
 #elif CV32E40X == 1
  wfi
