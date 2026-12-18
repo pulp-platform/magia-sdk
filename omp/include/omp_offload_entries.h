@@ -20,6 +20,7 @@
 //       ... e->addr, e->name ...
 
 #pragma once
+#include <stddef.h> // offsetof
 #include <stdint.h>
 
 #ifdef OMP_TC_LLVM23
@@ -35,6 +36,15 @@ struct tgt_offload_entry { // %struct.__tgt_offload_entry on RV32 (48 bytes)
     uint64_t data;
     void *aux_addr;
 } __attribute__((aligned(8)));
+
+// Same layout as llvm::offloading::EntryTy and as struct __tgt_offload_entry
+// of the RTEMS host (cpu-benchmarks-collection, ports/rtems/libopenmptargetmagia/
+// omptarget_minimal.h), where the pointers are 64-bit (56 bytes)
+_Static_assert(offsetof(struct tgt_offload_entry, addr) == 16 &&
+               offsetof(struct tgt_offload_entry, size) == 24 &&
+               offsetof(struct tgt_offload_entry, aux_addr) == 40 &&
+               sizeof(struct tgt_offload_entry) == 48,
+               "tgt_offload_entry differs from llvm::offloading::EntryTy on RV32");
 
 extern struct tgt_offload_entry __start_llvm_offload_entries[];
 extern struct tgt_offload_entry __stop_llvm_offload_entries[];
