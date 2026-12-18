@@ -28,6 +28,8 @@
  *   their counters initialized (mesh_sync_init() does it when crt0 does not, `amo_barrier=0`).
  * - With `fsync=0` and a core without atomics, the neighbour barriers have no implementation:
  *   they print an error and end the program with exit code 1.
+ * - On GVSoC use `fsync=1`: it models neither the FlooNoC collectives nor atomics, so the
+ *   `fsync=0` barriers do not work there.
  *
  * `mode` (WFE or POLLING) is only used by FractalSync; the other barriers busy-wait. All of them
  * order memory: what a tile wrote before the barrier is visible to the others after it (except
