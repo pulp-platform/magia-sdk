@@ -31,7 +31,8 @@ cycles and accelerator utilization (see the [mgc README](../mgc/README.md#sweeps
 
 `targets/magia/include/utils/barrier_utils.h` provides barriers built with atomic operations
 instead of the FractalSync hardware. They follow the same fractal tree and aggregates as
-`fsync_sync_*`, and need a control core with atomics (`CV32E40PX` or `CV32E40X`):
+`fsync_sync_*`, and need a control core with atomics (`CV32E40PX` or `CV32E40X`). GVSoC does not
+support them: its control core model has no atomics.
 
 | Function | Synchronizes | FractalSync counterpart |
 |---|---|---|
@@ -108,7 +109,8 @@ Barrier ids must be lower than `AMO_BARRIER_IDS` (32), so `bid` must be lower th
 
 The routers of the narrow NoC can replicate a write to a group of tiles, or merge the writes of a
 group into one. `targets/magia/include/utils/collective_utils.h` (included by `tile.h`) wraps them
-for a single 32-bit word:
+for a single 32-bit word. GVSoC does not model them (only the mask and opcode registers exist), so
+they run on RTL only.
 
 | Function | Group | What happens |
 |---|---|---|
@@ -195,4 +197,8 @@ FractalSync directly, except the tests of a specific mechanism (`fsync_*`, `soft
   visible to the others after it, except data written by iDMA or RedMulE.
 
 The mgc kernels (`kernels/mgc_kernels`) call FractalSync directly, so they still need `fsync=1` on
-RTL. On GVSoC, FractalSync is always modelled, so both values run.
+RTL.
+
+On GVSoC, build with `fsync=1` (the default). GVSoC always models FractalSync, but neither
+fallback: its control core has no atomics and its NoC does not model the collectives, so the
+`fsync=0` barriers do not work there.
