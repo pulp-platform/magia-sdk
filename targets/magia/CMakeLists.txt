@@ -28,6 +28,7 @@ target_sources(runtime
 target_include_directories(runtime
   PUBLIC
   ${CMAKE_CURRENT_LIST_DIR}/include
+  ${CMAKE_SOURCE_DIR}/hal/include
 )
 
 target_compile_options(runtime
@@ -37,6 +38,9 @@ target_compile_options(runtime
   # io.c into calls to memset/memcpy/memmove (infinite self-recursion → stack
   # overflow). -ffreestanding does NOT disable this; -O2/-O3 enable
   # -ftree-loop-distribute-patterns which does the loop->libcall rewrite.
+  # The values below come from the Makefile (make build), which sets their defaults. They have no
+  # default here: a variable missing on a hand-written cmake command line becomes an empty macro
+  # (e.g. -DCLEAR_BSS=) and the first `#if` testing it fails to compile (docs/usage.md).
   -DEVAL=${EVAL}
   -DFSYNC_MM=${FSYNC_MM}
   -DIDMA_MM=${IDMA_MM}
@@ -48,6 +52,8 @@ target_compile_options(runtime
   -DPROFILE_CMO=${PROFILE_CMO}
   -DPROFILE_SNC=${PROFILE_SNC}
   -DCLEAR_BSS=${CLEAR_BSS}
+  -DAMO_BARRIER=${AMO_BARRIER}
+  -DFSYNC=${FSYNC}
 )
 
 target_compile_options(runtime

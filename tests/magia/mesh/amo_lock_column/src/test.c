@@ -8,7 +8,6 @@
 #include "test.h"
 
 #include "tile.h"
-#include "fsync.h"
 #include "eventunit.h"
 
 #define WAIT_MODE         WFE
@@ -26,7 +25,7 @@ int main(void)
     uint32_t centre_id = GET_ID(((MESH_Y_TILES / 2) - 1), x_id);
     // printf("Centre id is: %x\n", centre_id);
 
-    fsync_init();
+    mesh_sync_init();
 
 #if STALLING == 0
     eu_init();
@@ -49,11 +48,7 @@ int main(void)
     if (hartid == centre_id)
         mmio32(tail_a) = NULL;
     // Synch all the tiles
-    fsync_sync_global();
-
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_global(WAIT_MODE);
     for (int i = 0; i < CACHE_HEAT_CYCLES; i++) {
         /**
          * 2a. Amo lock test, get the lock to enter the protected code area.
@@ -83,11 +78,7 @@ int main(void)
          * 3. Synch all the tiles and return
          */
         // Synch all the tiles
-        fsync_sync_global();
-
-#if STALLING == 0
-        eu_fsync_wait(WAIT_MODE);
-#endif
+        mesh_sync_global(WAIT_MODE);
     }
 
     if (hartid == 0)

@@ -8,7 +8,6 @@
 #include "test.h"
 
 #include "tile.h"
-#include "fsync.h"
 #include "idma.h"
 #include "redmule.h"
 
@@ -33,7 +32,7 @@ int main(void)
      */
     uint32_t hartid = get_hartid();
 
-    fsync_init();
+    mesh_sync_init();
     idma_init();
     redmule_init();
 
@@ -199,17 +198,17 @@ int main(void)
              */
             rowmax(obi_addr_s, max_buffer, tile_h, tile_w);
             if (x_id != 0) {
-                fsync_sync_left();
+                mesh_sync_left(WFE);
                 if (j % 2)
                     max_compare(max_buffer, get_l1_base(hartid - 1) + (tile_h * 2), tile_h);
                 else
                     max_compare(max_buffer, get_l1_base(hartid - 1), tile_h);
             }
             if (x_id != (MESH_X_TILES - 1))
-                fsync_sync_right();
+                mesh_sync_right(WFE);
             else if (j > 0)
                 max_compare(max_buffer, prev_max_buffer, tile_h);
-            fsync_sync_row();
+            mesh_sync_row(WFE);
             if (x_id != (MESH_X_TILES - 1)) {
                 if (j % 2)
                     max_compare(max_buffer,
@@ -218,7 +217,7 @@ int main(void)
                 else
                     max_compare(max_buffer, get_l1_base(GET_ID(y_id, (MESH_X_TILES - 1))), tile_h);
             }
-            fsync_sync_row();
+            mesh_sync_row(WFE);
 
             /**
              * 3d. Element wise substraction for each row with their maximum
@@ -237,15 +236,15 @@ int main(void)
              */
             rowsum(obi_addr_s, sum_buffer, tile_h, tile_w);
             if (x_id != 0) {
-                fsync_sync_left();
+                mesh_sync_left(WFE);
                 if (j % 2)
                     vect_sum(sum_buffer, get_l1_base(hartid - 1) + (tile_h * 6), tile_h);
                 else
                     vect_sum(sum_buffer, get_l1_base(hartid - 1) + (tile_h * 4), tile_h);
             }
             if (x_id != (MESH_X_TILES - 1))
-                fsync_sync_right();
-            fsync_sync_row();
+                mesh_sync_right(WFE);
+            mesh_sync_row(WFE);
             if (x_id != (MESH_X_TILES - 1)) {
                 if (j % 2)
                     idma_memcpy_1d(0,
@@ -259,7 +258,7 @@ int main(void)
                                    tile_h * 2);
                 idma_wait();
             }
-            fsync_sync_row();
+            mesh_sync_row(WFE);
 
             /**
              * 3g. Add retroactive contribution of previous blocks
@@ -351,7 +350,7 @@ int main(void)
          * 5. Propagate and sum all the output buffers in a systolic way
          */
         if (x_id != 0) {
-            fsync_sync_left();
+            mesh_sync_left(WFE);
             if (T % 2)
                 vect_sum(output_buffer, get_l1_base(hartid - 1) + (8 * tile_h), tile_h * D_SIZE);
             else
@@ -360,12 +359,12 @@ int main(void)
                          tile_h * D_SIZE);
         }
         if (x_id != (MESH_X_TILES - 1))
-            fsync_sync_right();
+            mesh_sync_right(WFE);
         else {
             idma_memcpy_2d(1, o_out, output_buffer, D_SIZE, D_SIZE, tile_h);
             idma_wait();
         }
-        fsync_sync_row();
+        mesh_sync_row(WFE);
     }
 
     return 0;

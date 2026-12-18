@@ -45,6 +45,9 @@ eval					?= 1
 target_platform 		?= magia
 control_core    		?= CV32E40PX
 compiler				?= LLVM
+amo_barrier				?= 1
+# FractalSync in the RTL model, and FSYNC macro for the test (see the main Makefile).
+fsync					?= 1
 
 platform 				?= gvsoc
 GVRUN					?= gvrun
@@ -58,7 +61,7 @@ all:
 	cd $(MAGIA_SDK_HOME) && \
 	make build tiles=$(tiles) spatz=$(spatz) pulp_cores=$(pulp_cores) \
 		 eval=$(eval) target_platform=$(target_platform) control_core=$(control_core) \
-		 compiler=$(compiler) test_path=$(CURR_DIR) CURR_DIR=$(CURR_DIR) \
+		 compiler=$(compiler) amo_barrier=$(amo_barrier) fsync=$(fsync) test_path=$(CURR_DIR) CURR_DIR=$(CURR_DIR) \
 		 CMAKE_BUILDDIR=$(CMAKE_BUILDDIR) BIN_ABS_PATH=$(BIN_ABS_PATH) \
 		 TEST_BUILD_BINARY_DIR=$(TEST_BUILD_BINARY_DIR)
 
@@ -71,13 +74,14 @@ setup_platform:
 ifeq ($(platform), rtl)
 	cd $(MAGIA_SDK_HOME) && \
 	make rtl-clean && \
-	make MAGIA target_platform=$(target_platform) tiles=$(tiles) control_core=$(control_core)
+	make MAGIA target_platform=$(target_platform) tiles=$(tiles) control_core=$(control_core) \
+		 fsync=$(fsync)
 else ifeq ($(platform), verilator)
 	cd $(MAGIA_SDK_HOME) && \
 	make rtl-clean platform=verilator && \
 	make rtl-clean && \
 	make MAGIA target_platform=$(target_platform) tiles=$(tiles) control_core=$(control_core) \
-		 platform=verilator
+		 platform=verilator fsync=$(fsync)
 else ifeq ($(platform), gvsoc)
 	@echo 'WARNING: This platform setup assumes that you are using gvsoc installed inside the Magia-SDK repository.'
 	cd $(MAGIA_SDK_HOME) && \

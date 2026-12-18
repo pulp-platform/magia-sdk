@@ -75,8 +75,9 @@ verilator_threads	?= 4
 # predating platform= keep working unchanged.
 hw_platform	:= $(if $(platform),$(platform),rtl)
 
-# Include fsync in RTL model
-fsync ?= 1 
+# Include fsync in RTL model. Also passed to the tests as -DFSYNC: the barriers of
+# utils/mesh_sync.h use FractalSync with fsync=1, FlooNoC or AMO barriers with fsync=0.
+fsync ?= 1
 
 # Simulator inputs, relative to the test build dir. Same contract for questasim
 # and verilator: both drive the magia_tb testbench in the MAGIA repo, so these
@@ -119,6 +120,10 @@ compiler 		?= LLVM
 tiles 			?= 4
 spatz			?= 1
 clear_bss		?= 0
+# 1 (default): crt0 initializes the software (AMO) barrier counters before main() on CV32E40X/PX
+# (amo_barrier_init(), see targets/magia/include/utils/barrier_utils.h). With 0, a program that
+# uses the barriers must call amo_barrier_init() itself, once, on every tile.
+amo_barrier		?= 1
 verbose			?= 0
 pulp_cores		?= 8
 
@@ -215,9 +220,20 @@ gvsoc2perfetto: $(GVSOC2PERFETTO_BIN)
 $(GVSOC2PERFETTO_BIN): $(GVSOC2PERFETTO_DIR)/src/main.rs $(GVSOC2PERFETTO_DIR)/Cargo.toml $(GVSOC2PERFETTO_DIR)/Cargo.lock
 	cargo build --release --manifest-path $(GVSOC2PERFETTO_DIR)/Cargo.toml
 
+# SREC -> $readmemh stimuli, replacing the parse_s19.pl | s19tomem.py pipeline.
+RUSTC			?= rustc
+S19TOMEM_SRC	?= scripts/s19tomem.rs
+S19TOMEM_BIN	?= $(CMAKE_BUILDDIR)/tools/s19tomem
+
+$(S19TOMEM_BIN): $(S19TOMEM_SRC)
+	mkdir -p $(dir $@)
+	$(RUSTC) -O -o $@ $<
+
+# Format fixer, makes the code looks better, follows most of K&R conventions
 format:
 	@bash scripts/ci/format-changed.sh apply
 
+# Cleans build folder
 clean:
 	rm -rf build/
 
@@ -233,7 +249,10 @@ else
 endif
 	rm -rf $(MAGIA_RTL_DIR)/sw/tests/test_*
 
-build:
+# Build most of the testsuite, based on wheter spatz/cluster is enabled.
+# This command can also build single tests on external directories, see the README.
+# Depends on $(S19TOMEM_BIN) to guarantee it is generated only once, avoid race condition in parallel runs.
+build: $(S19TOMEM_BIN)
 ifeq ($(tiles), )
 	$(error tiles option is empty!)
 endif
@@ -273,6 +292,8 @@ endif
 			 -DTESTPATH=$(test_path) \
 			 -DTEST_BUILD_BINARY_DIR=$(TEST_BUILD_BINARY_DIR) \
 			 -DCLEAR_BSS=$(clear_bss) \
+			 -DAMO_BARRIER=$(amo_barrier) \
+			 -DFSYNC=$(fsync) \
 			 -B $(CMAKE_BUILDDIR) $(if $(filter 1,$(verbose)),--trace-expand,)
 	$(CMAKE) --build $(CMAKE_BUILDDIR) $(if $(filter 1,$(verbose)),--verbose,) $(if $(test),--target $(test),) -- --no-print-directory
 
@@ -284,16 +305,6 @@ endif
 
 $(GVSOC_WORK_DIR):
 	mkdir -p $(GVSOC_WORK_DIR)
-
-# SREC -> $readmemh stimuli, replacing the parse_s19.pl | s19tomem.py pipeline.
-# Single file, so rustc directly rather than a cargo project.
-RUSTC			?= rustc
-S19TOMEM_SRC	?= scripts/s19tomem.rs
-S19TOMEM_BIN	?= $(CMAKE_BUILDDIR)/tools/s19tomem
-
-$(S19TOMEM_BIN): $(S19TOMEM_SRC)
-	mkdir -p $(dir $@)
-	$(RUSTC) -O -o $@ $<
 
 # Turn the CMake-built ELF into everything an RTL simulator needs, under
 # $(MAGIA_RTL_DIR)/sw/tests/$(test)/build/: the ELF itself as `verif`, the
@@ -419,7 +430,7 @@ endif
 # Hardware build command, the only part of `make MAGIA` that differs per simulator.
 # Recursively expanded on purpose: set_mesh rewrites mesh_dv while the target runs.
 ifeq ($(hw_platform), verilator)
-HW_BUILD_CMD = make verilate > verilate.log mesh_dv=$(mesh_dv) VERILATOR_JOBS=$(verilator_jobs) VERILATOR_THREADS=$(verilator_threads) core=$(control_core) fsync=$(fsync)
+HW_BUILD_CMD = CCACHE_DISABLE=1 make verilate > verilate.log mesh_dv=$(mesh_dv) VERILATOR_JOBS=$(verilator_jobs) VERILATOR_THREADS=$(verilator_threads) core=$(control_core) fsync=$(fsync)
 else
 HW_BUILD_CMD = make build-hw > build-hw.log mesh_dv=$(mesh_dv) fast_sim=$(fast_sim) core=$(control_core) fsync=$(fsync)
 endif

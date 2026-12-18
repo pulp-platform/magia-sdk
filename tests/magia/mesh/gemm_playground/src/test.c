@@ -6,7 +6,6 @@
 #include "test.h"
 
 #include "tile.h"
-#include "fsync.h"
 #include "idma.h"
 #include "redmule.h"
 #include "eventunit.h"
@@ -52,7 +51,7 @@ int main(void)
 
     redmule_init();
 
-    fsync_init();
+    mesh_sync_init();
 
 /* Init Event Unit */
 #if STALLING == 0
@@ -65,12 +64,10 @@ int main(void)
     // int gemm3_idx = get_local_idx(hartid, gemm3_tiles, GEMM3_N_TILES);
     // int gemm4_idx = get_local_idx(hartid, gemm4_tiles, GEMM4_N_TILES);
 
-    fsync_sync_global();
-    eu_fsync_wait(WAIT_MODE);
+    mesh_sync_global(WAIT_MODE);
 
     /* Barrier: synchronize all tiles after GEMM1 before sandbox transfers */
-    fsync_sync_global();
-    eu_fsync_wait(WAIT_MODE);
+    mesh_sync_global(WAIT_MODE);
 
     uint32_t m2_size = (uint32_t)(DIM_B * DIM_C * 2);
 
@@ -79,16 +76,14 @@ int main(void)
         idma_memcpy_1d(0, (uint32_t)m2_inp, get_l1_base(12), m2_size);
         eu_idma_wait_a2o(WAIT_MODE);
     }
-    fsync_sync_global();
-    eu_fsync_wait(WAIT_MODE);
+    mesh_sync_global(WAIT_MODE);
 
     /* Xfer C: tile 12 L1 → tile 13 L1, pushed by tile 12 */
     if (hartid == 12) {
         idma_memcpy_1d(1, get_l1_base(13), get_l1_base(12), m2_size);
         eu_idma_wait_o2a(WAIT_MODE);
     }
-    fsync_sync_global();
-    eu_fsync_wait(WAIT_MODE);
+    mesh_sync_global(WAIT_MODE);
 
     /* Xfer E: tile 12 L1 → tile 13 L1, work split in half:
      *   tile 12 pushes first half  (dir=1, src=tile12 L1,        dst=tile13 L1)
@@ -102,16 +97,13 @@ int main(void)
         idma_memcpy_1d(0, get_l1_base(12) + half, get_l1_base(13) + half, half);
         eu_idma_wait_a2o(WAIT_MODE);
     }
-    fsync_sync_global();
-    eu_fsync_wait(WAIT_MODE);
+    mesh_sync_global(WAIT_MODE);
 
-    fsync_sync_global();
-    eu_fsync_wait(WAIT_MODE);
+    mesh_sync_global(WAIT_MODE);
 
     /* ~~~~~~~~~~~~~~~~~~~~ Validation ~~~~~~~~~~~~~~~~~~~~ */
     // Final barrier
-    fsync_sync_global();
-    eu_fsync_wait(WAIT_MODE);
+    mesh_sync_global(WAIT_MODE);
 
     // Tile 0 checks R1 against golden
     uint32_t errors = 0;

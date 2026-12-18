@@ -9,7 +9,6 @@
 #include "tile.h"
 #include "mg_idma.h"
 #include "mg_event.h"
-#include "fsync.h"
 
 #define WAIT_MODE WFE
 
@@ -61,7 +60,7 @@ int main(void)
     uint32_t hartid = get_hartid();
 
     idma_init();
-    fsync_init();
+    mesh_sync_init();
     eu_init();
 
     uint32_t l1_a = get_l1_base(hartid);
@@ -75,8 +74,7 @@ int main(void)
 
     // hart 0 clears the shared .bss (l2_buf) in crt0 while the other tiles
     // already run: wait for all tiles before the first transfer to L2
-    fsync_sync_global();
-    eu_fsync_wait(WAIT_MODE);
+    mesh_sync_global(WAIT_MODE);
 
     uint32_t errors = 0;
     mg_event_t evt[N_JOBS];

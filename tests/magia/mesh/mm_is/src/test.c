@@ -8,7 +8,6 @@
 #include "test.h"
 
 #include "tile.h"
-#include "fsync.h"
 #include "idma.h"
 #include "redmule.h"
 #include "eventunit.h"
@@ -27,7 +26,7 @@ int main(void)
      */
     uint32_t hartid = get_hartid();
 
-    fsync_init();
+    mesh_sync_init();
     idma_init();
     redmule_init();
 
@@ -165,10 +164,7 @@ int main(void)
             // *(volatile uint16_t*)(obi_addr_y + 2), *(volatile uint16_t*)(obi_addr_y + 4),
             // *(volatile uint16_t*)(obi_addr_y + 6));
         } else {
-            fsync_sync_left();
-#if STALLING == 0
-            eu_fsync_wait(WAIT_MODE);
-#endif
+            mesh_sync_left(WAIT_MODE);
 
             if (i % 2) {
                 uint32_t src_addr = get_l1_base(hartid - 1) + (tile_h_max * tile_w_max * 2) +
@@ -238,10 +234,7 @@ int main(void)
             // printf("Sending this data: %x, %x, %x, %x", *(volatile uint16_t*)(obi_addr_y),
             // *(volatile uint16_t*)(obi_addr_y + 2), *(volatile uint16_t*)(obi_addr_y + 4),
             // *(volatile uint16_t*)(obi_addr_y + 6));
-            fsync_sync_right();
-#if STALLING == 0
-            eu_fsync_wait(WAIT_MODE);
-#endif
+            mesh_sync_right(WAIT_MODE);
         }
     }
 
@@ -252,10 +245,7 @@ int main(void)
      * 5. Check results
      */
     uint32_t errors = 0;
-    fsync_sync_row();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_row(WAIT_MODE);
     uint16_t computed, expected, diff = 0;
     for (uint8_t i = (y_id * tile_h_max); i < (y_id * tile_h_max + tile_h); i++) {
         for (uint8_t j = (x_id * (K_SIZE / MESH_X_TILES));

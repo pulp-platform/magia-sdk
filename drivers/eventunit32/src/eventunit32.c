@@ -69,6 +69,15 @@ uint32_t eu32_pulp_wait(eu_wait_mode_t mode)
     return retval;
 }
 
+/**
+ * @brief Check if the PULP cluster has completed, non-blocking.
+ * @return Non-zero if PULP cluster completed.
+ */
+uint32_t eu32_pulp_is_done()
+{
+    return eu_check_events_buffer(EU_PULP_DONE_MASK);
+}
+
 //=============================================================================
 // RedMulE-specific Event Functions
 //=============================================================================
@@ -343,4 +352,6 @@ extern uint32_t eu_fsync_has_error()
     __attribute__((alias("eu32_fsync_has_error"), used, visibility("default")));
 extern uint32_t eu_spatz_is_done()
     __attribute__((alias("eu32_spatz_is_done"), used, visibility("default")));
+extern uint32_t eu_pulp_is_done()
+    __attribute__((alias("eu32_pulp_is_done"), used, visibility("default")));
 /// @endcond

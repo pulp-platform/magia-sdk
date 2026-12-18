@@ -7,7 +7,6 @@
 
 #include "tile.h"
 #include "idma.h"
-#include "fsync.h"
 #include "eventunit.h"
 
 #define WAIT_MODE WFE
@@ -28,7 +27,7 @@ int main(void)
     uint32_t hartid = get_hartid();
 
     idma_init();
-    fsync_init();
+    mesh_sync_init();
 
     uint32_t l1_tile_base = get_l1_base(hartid);
 
@@ -105,10 +104,7 @@ int main(void)
     /**
      * 3. Wait that all the tiles have finished
      */
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_global(WAIT_MODE);
 
     if (errors)
         printf("[%d] L2 256 MiB: FAIL, %d errors\n", hartid, errors);
