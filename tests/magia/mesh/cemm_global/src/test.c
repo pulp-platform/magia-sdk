@@ -10,7 +10,6 @@
 #include "tile.h"
 #include "idma.h"
 #include "redmule.h"
-#include "fsync.h"
 #include "eventunit.h"
 
 #define WAIT_MODE WFE
@@ -30,7 +29,7 @@ int main(void)
 
     redmule_init();
 
-    fsync_init();
+    mesh_sync_init();
 
 #if STALLING == 0
     eu_init();
@@ -177,10 +176,7 @@ int main(void)
             // printf("Syncing\n");
             //  if(hartid == 0)
             //      printf("TIMESLOT NUMBER %d\n", i);
-            fsync_sync_global();
-#if STALLING == 0
-            eu_fsync_wait(WAIT_MODE);
-#endif
+            mesh_sync_global(WAIT_MODE);
 
             idma_memcpy_1d(0,
                            get_l1_base(left_id) + (tile_h * tile_w * 2) +

@@ -13,7 +13,6 @@
 #include "tile.h"
 #include "idma.h"
 #include "redmule.h"
-#include "fsync.h"
 #include "eventunit.h"
 
 #define WAIT_MODE WFE
@@ -40,7 +39,7 @@ int main(void)
 
     redmule_init();
 
-    fsync_init();
+    mesh_sync_init();
 
     eu_init();
 
@@ -152,8 +151,7 @@ int main(void)
     eu_redmule_wait(WAIT_MODE);
 
     // Wait for all tiles to be awake and ready to start the kernel
-    fsync_sync_global();
-    eu_fsync_wait(WAIT_MODE);
+    mesh_sync_global(WAIT_MODE);
 
     /**
      * 4. Reduce partial GeMV.
@@ -176,8 +174,7 @@ int main(void)
 #if defined(BASELINE_K2)
             if (i == 0) {                        // First level of the tree
                 if (x_id % reduce_degree == 0) { // Tile is this phase's group leader.
-                    fsync_sync_row();
-                    eu_fsync_wait(WAIT_MODE);
+                    mesh_sync_row(WAIT_MODE);
 
                     /**
                      * 4b. Sum partial GeMV on the phases group leader.
@@ -209,13 +206,11 @@ int main(void)
                     idma_memcpy_1d(1, partial_gemv_addr, obi_addr_y, len_y);
                     eu_idma_wait_o2a(WAIT_MODE);
 
-                    fsync_sync_row();
-                    eu_fsync_wait(WAIT_MODE);
+                    mesh_sync_row(WAIT_MODE);
                 }
             } else {             // Second level of the tree
                 if (x_id == 0) { // Leftmost tile
-                    fsync_sync_row();
-                    eu_fsync_wait(WAIT_MODE);
+                    mesh_sync_row(WAIT_MODE);
 
                     /**
                      * 4b. Sum partial GeMV on leftmost tile.
@@ -246,11 +241,9 @@ int main(void)
                     idma_memcpy_1d(1, partial_gemv_addr, obi_addr_y, len_y);
                     eu_idma_wait_o2a(WAIT_MODE);
 
-                    fsync_sync_row();
-                    eu_fsync_wait(WAIT_MODE);
+                    mesh_sync_row(WAIT_MODE);
                 } else {
-                    fsync_sync_row();
-                    eu_fsync_wait(WAIT_MODE);
+                    mesh_sync_row(WAIT_MODE);
                 }
             }
 #elif defined(K_LOGN)
@@ -282,13 +275,11 @@ int main(void)
                     eu_idma_wait_o2a(WAIT_MODE);
                 }
             }
-            fsync_sync_row();
-            eu_fsync_wait(WAIT_MODE);
+            mesh_sync_row(WAIT_MODE);
         }
 
         // printf("I'm done dog\n");
-        fsync_sync_global();
-        eu_fsync_wait(WAIT_MODE);
+        mesh_sync_global(WAIT_MODE);
     }
 
     /**

@@ -12,7 +12,6 @@
 #include "test.h"
 
 #include "tile.h"
-#include "fsync.h"
 #include "eventunit.h"
 
 int main(void)
@@ -22,9 +21,8 @@ int main(void)
     mgc_mm_ws(x_inp, w_inp, y_inp, M_SIZE, N_SIZE, K_SIZE);
 
     /* once every tile has finished, each tile checks its share of the rows */
-    fsync_init();
-    fsync_sync_global();
-    eu_fsync_wait(WFE);
+    mesh_sync_init();
+    mesh_sync_global(WFE);
 
     uint32_t share  = (M_SIZE + NUM_HARTS - 1) / NUM_HARTS;
     uint32_t r_end  = (hartid + 1) * share < M_SIZE ? (hartid + 1) * share : M_SIZE;

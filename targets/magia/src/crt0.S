@@ -132,8 +132,13 @@ _fini:
   # These don't have to do anything since we use init_array/fini_array.
   ret
 
+  /* magia_exit(code): end the program from C with exit code `code` (a0), as if main() had
+   * returned it. Never returns. */
+  .global magia_exit
+magia_exit:
+ mv      s0, a0
 exit:
- csrr    a0, mhartid 
+ csrr    a0, mhartid
  andi    s0, s0, 0x7ff
  li      a1, 0xCCff0000
  li      a2, 0x800

@@ -8,7 +8,6 @@
 #include "test.h"
 
 #include "tile.h"
-#include "fsync.h"
 #include "idma.h"
 #include "redmule.h"
 
@@ -30,7 +29,7 @@ int main(void)
      */
     uint32_t hartid = get_hartid();
 
-    fsync_init();
+    mesh_sync_init();
     idma_init();
     redmule_init();
 
@@ -167,10 +166,7 @@ int main(void)
             // *(volatile uint16_t*)(obi_addr_y + 2), *(volatile uint16_t*)(obi_addr_y + 4),
             // *(volatile uint16_t*)(obi_addr_y + 6));
         } else {
-            fsync_sync_up();
-#if STALLING == 0
-            eu_fsync_wait(WAIT_MODE);
-#endif
+            mesh_sync_up(WAIT_MODE);
 
             if (i % 2) {
                 uint32_t src_addr = get_l1_base(hartid - MESH_X_TILES) +
@@ -241,20 +237,14 @@ int main(void)
             // printf("Sending this data: %x, %x, %x, %x", *(volatile uint16_t*)(obi_addr_y),
             // *(volatile uint16_t*)(obi_addr_y + 2), *(volatile uint16_t*)(obi_addr_y + 4),
             // *(volatile uint16_t*)(obi_addr_y + 6));
-            fsync_sync_down();
-#if STALLING == 0
-            eu_fsync_wait(WAIT_MODE);
-#endif
+            mesh_sync_down(WAIT_MODE);
         }
     }
 
     /**
      * 5. Check results (WILL ONLY WORK IF THE DIMENSIONS ARE A PERFECT MULTIPLE OF THE MESH DIM)
      */
-    fsync_sync_col();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_col(WAIT_MODE);
     uint32_t errors = 0;
     uint16_t computed, expected, diff = 0;
     for (int i = (y_id * (M_SIZE / MESH_Y_TILES)); i < ((y_id + 1) * (M_SIZE / MESH_Y_TILES));

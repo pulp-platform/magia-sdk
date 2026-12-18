@@ -28,6 +28,7 @@ target_sources(runtime
 target_include_directories(runtime
   PUBLIC
   ${CMAKE_CURRENT_LIST_DIR}/include
+  ${CMAKE_SOURCE_DIR}/hal/include
 )
 
 target_compile_options(runtime

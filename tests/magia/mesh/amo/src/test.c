@@ -8,7 +8,6 @@
 #include "test.h"
 
 #include "tile.h"
-#include "fsync.h"
 #include "eventunit.h"
 
 #define INITIAL_VALUE 1234
@@ -24,7 +23,7 @@ int main(void)
      */
     uint32_t hartid = get_hartid();
 
-    fsync_init();
+    mesh_sync_init();
 
     uint32_t y_id         = GET_Y_ID(hartid);
     uint32_t x_id         = GET_X_ID(hartid);
@@ -40,10 +39,7 @@ int main(void)
     mmio32(l1_tile_base) = (uint32_t)INITIAL_VALUE;
 
     // Synch all the tiles
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_global(WAIT_MODE);
 
     /**
      * 2. Main loop.
@@ -71,10 +67,7 @@ int main(void)
     }
 
     // Synch all the tiles
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_global(WAIT_MODE);
 
     /**
      * 3. Check if the counter has the correct value, both read directly and as the old value
