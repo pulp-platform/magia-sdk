@@ -21,7 +21,8 @@
  *   utils/alloc.h, utils/typedefs.h, utils/collective_utils.h;
  * - utils/cluster_eu_isa_utils.h, only when PULP_CORE_COUNT != 0 (PULP cluster present);
  * - utils/amo_utils.h and utils/barrier_utils.h (software AMO barriers), only with CV32E40X or
- *   CV32E40PX (cores with atomics).
+ *   CV32E40PX (cores with atomics);
+ * - utils/mesh_sync.h. Not included in the Spatz and PULP task images.
  *
  * utils/attention_utils.h is intentionally not included (its include is commented out).
  */
@@ -54,6 +55,11 @@
 #if defined(CV32E40X) || defined(CV32E40PX)
 #include "utils/amo_utils.h"
 #include "utils/barrier_utils.h"
+#endif
+
+// Control core only
+#if !defined(SPATZ_TARGET) && !defined(PULP_TARGET)
+#include "utils/mesh_sync.h"
 #endif
 
 #endif //_TILE_INCLUDE_GUARD_

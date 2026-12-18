@@ -81,21 +81,6 @@ it depends on the `amo_barrier` build option (see [Usage](usage.md#build-and-tes
 a different delay; it calls `amo_barrier_init()` itself when built with `amo_barrier=0`, so it runs
 with both values.
 
-### Choosing FractalSync or software barriers
-
-The `fsync` build option, which includes FractalSync in the RTL model, is also passed to the
-compiler as the macro `FSYNC` (see [Usage](usage.md#build-and-tests)). A test can use it to pick
-its barriers, so that it runs on an RTL model built with `fsync=0`. Two replacements are available:
-
-- the FlooNoC barriers, `floo_narrow_barrier_*()` (see
-  [FlooNoC narrow collectives](#floonoc-narrow-collectives)): they work with every control core and
-  need no initialization, only a word that every tile of the group passes as the address;
-- the AMO barriers above: they need `CV32E40PX` or `CV32E40X`, and `amo_barrier_init()` when
-  `amo_barrier=0`.
-
-Tests that call FractalSync still need `fsync=1` on RTL. On GVSoC,
-FractalSync is always modelled, so both values run.
-
 Each counter is identified by the group's leader tile, the barrier id and the level; the horizontal
 and vertical trees share them. A barrier must bring exactly two tiles to each counter it uses, so
 two barriers that can reach the same counter must not run at the same time on different tiles. The
@@ -172,9 +157,42 @@ than 2x2.
 `tests/magia/mesh/narrow_mcast`, `narrow_sync` and `narrow_reduce` test the three operations on
 every group. `narrow_reduce` runs each integer opcode on a row, a column and the mesh (in two
 steps), with a different operand on every tile, and checks the result against a software
-reference. These tests use FractalSync between the steps, so they need `fsync=1` on RTL.
+reference. Between the steps they use the barriers of `mesh_sync.h` (see
+[Mesh barriers](#mesh-barriers-mesh_synch)).
 
 `tests/magia/mesh/narrow_barrier` checks the three barriers: in every round each tile writes the
 round number into its L1, enters the barrier, and checks that every tile of its group has written
 it, once with one tile of each group arriving late (each tile in turn) and then back to back. It
 does not use FractalSync.
+
+## Mesh barriers (mesh_sync.h)
+
+The `fsync` build option, which includes FractalSync in the RTL model, is also passed to the
+compiler as the macro `FSYNC` (see [Usage](usage.md#build-and-tests)).
+`targets/magia/include/utils/mesh_sync.h` uses it to pick how its barriers are done, so that a
+program written with them runs with both values. The tests use these barriers instead of calling
+FractalSync directly, except the tests of a specific mechanism (`fsync_*`, `soft_barrier`,
+`barrier_bench`, `narrow_barrier`).
+
+| Function | `fsync=1` | `fsync=0` |
+|---|---|---|
+| `mesh_sync_global(mode)`, `mesh_sync_row(mode)`, `mesh_sync_col(mode)` | FractalSync | FlooNoC barrier (`floo_narrow_barrier_*()`) |
+| `mesh_sync_left/right/up/down(mode)` | FractalSync | AMO barrier (`amo_barrier_*()`) |
+
+- Include `utils/mesh_sync.h` (which is automatically included with tile.h) and call `mesh_sync_init()` once on every tile before the first
+  barrier. It calls `fsync_init()` with `fsync=1`, and `amo_barrier_init()` with `fsync=0` and
+  `amo_barrier=0` on a core with atomics.
+- `mode` (`WFE` or `POLLING`) is the wait mode of `eu_fsync_wait()`, which follows the FractalSync
+  barrier unless `STALLING=1`. The FlooNoC and AMO barriers busy-wait and ignore it.
+- The FlooNoC barriers work with every control core and need no initialization. Their words are
+  reserved in every tile's L1 at `L1_NOC_BARRIER_OFFSET`, right below the AMO counters, and
+  `l1_alloc()` never hands them out. Each barrier uses the word of the group's middle tile (the
+  central tile for the mesh barrier), the fastest choice.
+- The neighbour barriers need a control core with atomics (`CV32E40PX` or `CV32E40X`) when
+  `fsync=0`. On another core they print an error and end the program with exit code 1
+  (`magia_exit()`, `crt0.S`).
+- All of them order memory like the barriers above: what a tile wrote before the barrier is
+  visible to the others after it, except data written by iDMA or RedMulE.
+
+The mgc kernels (`kernels/mgc_kernels`) call FractalSync directly, so they still need `fsync=1` on
+RTL. On GVSoC, FractalSync is always modelled, so both values run.

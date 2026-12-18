@@ -60,13 +60,13 @@ static const char *bar_name[N_BAR]   = {"global", "row", "column"};
  * its own words. Starts with a fence, as the AMO barriers, so stores before the barrier are
  * complete when the other tiles leave it.
  */
-static inline __attribute__((always_inline)) void noc_barrier(int type, uint32_t hartid,
-                                                             uint32_t *epoch)
+static inline __attribute__((always_inline)) void
+noc_barrier(int type, uint32_t hartid, uint32_t *epoch)
 {
-    uint32_t e      = ++epoch[type];
-    uint32_t leader = (type == BAR_GLOBAL) ? 0
-                    : (type == BAR_ROW)    ? GET_ID(GET_Y_ID(hartid), 0)
-                                           : GET_ID(0, GET_X_ID(hartid));
+    uint32_t e       = ++epoch[type];
+    uint32_t leader  = (type == BAR_GLOBAL) ? 0
+                       : (type == BAR_ROW)  ? GET_ID(GET_Y_ID(hartid), 0)
+                                            : GET_ID(0, GET_X_ID(hartid));
     uint32_t gather  = get_l1_base(leader) + NOC_GATHER_OFFSET + 4 * type;
     uint32_t release = get_l1_base(hartid) + NOC_RELEASE_OFFSET + 4 * type;
 
@@ -94,8 +94,8 @@ static inline __attribute__((always_inline)) void noc_barrier(int type, uint32_t
     asm volatile("" ::: "memory");
 }
 
-static inline __attribute__((always_inline)) void barrier(int impl, int type, uint32_t hartid,
-                                                         uint32_t *epoch)
+static inline __attribute__((always_inline)) void
+barrier(int impl, int type, uint32_t hartid, uint32_t *epoch)
 {
     if (impl == IMPL_NOC) {
         noc_barrier(type, hartid, epoch);
@@ -104,7 +104,7 @@ static inline __attribute__((always_inline)) void barrier(int impl, int type, ui
     if (impl == IMPL_NOC_FENCE) {
         /* floo_narrow_barrier_*(): one synchronization store to the group leader, then a fence. */
         uint32_t leader = (type == BAR_GLOBAL) ? 0
-                        : (type == BAR_ROW)    ? GET_ID(GET_Y_ID(hartid), 0)
+                          : (type == BAR_ROW)  ? GET_ID(GET_Y_ID(hartid), 0)
                                                : GET_ID(0, GET_X_ID(hartid));
         uint32_t addr   = get_l1_base(leader) + NOC_BARRIER_OFFSET + 4 * type;
         if (type == BAR_GLOBAL)
@@ -143,8 +143,8 @@ static inline void delay(uint32_t n)
         asm volatile("nop");
 }
 
-static inline __attribute__((always_inline)) void bench(int impl, int type, uint32_t hartid,
-                                                         uint32_t ovh, uint32_t *epoch)
+static inline __attribute__((always_inline)) void
+bench(int impl, int type, uint32_t hartid, uint32_t ovh, uint32_t *epoch)
 {
     uint32_t t0, t;
 
@@ -155,23 +155,23 @@ static inline __attribute__((always_inline)) void bench(int impl, int type, uint
     t0 = perf_get_cycles();
     for (int i = 0; i < N_ITERS; i++)
         barrier(impl, type, hartid, epoch);
-    t = perf_get_cycles() - t0;
+    t                           = perf_get_cycles() - t0;
     res_b2b[impl][type][hartid] = (t - ovh) / N_ITERS;
 
     /* Late arrival: in round r, the late tile is tile r (global), the tile at x == r of each row
      * (row) or at y == r of each column (column). */
     uint32_t rounds = (type == BAR_GLOBAL) ? NUM_HARTS
-                    : (type == BAR_ROW)    ? MESH_X_TILES
+                      : (type == BAR_ROW)  ? MESH_X_TILES
                                            : MESH_Y_TILES;
     uint32_t me     = (type == BAR_GLOBAL) ? hartid
-                    : (type == BAR_ROW)    ? GET_X_ID(hartid)
+                      : (type == BAR_ROW)  ? GET_X_ID(hartid)
                                            : GET_Y_ID(hartid);
     for (uint32_t r = 0; r < rounds; r++) {
         if (me == r) {
             delay(LATE_DELAY);
             t0 = perf_get_cycles();
             barrier(impl, type, hartid, epoch);
-            t = perf_get_cycles() - t0;
+            t                            = perf_get_cycles() - t0;
             res_late[impl][type][hartid] = t - ovh;
         } else {
             barrier(impl, type, hartid, epoch);
@@ -250,7 +250,8 @@ int main(void)
     if (hartid == 0) {
         printf("Barrier cycles over %d tiles (back-to-back: %d iterations; late arrival: entry to "
                "exit of the last tile)\n",
-               NUM_HARTS, N_ITERS);
+               NUM_HARTS,
+               N_ITERS);
         for (int impl = 0; impl < N_IMPL; impl++) {
 #if !FSYNC
             if (impl == IMPL_FSYNC) {

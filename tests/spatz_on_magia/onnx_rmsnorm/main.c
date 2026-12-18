@@ -5,7 +5,6 @@
 #include <stdint.h>
 
 #include "eventunit.h"
-#include "fsync.h"
 #include "idma.h"
 #include "tile.h"
 
@@ -24,8 +23,7 @@ static float16 Y[ROWS * WIDTH];
 
 static void sync(void)
 {
-    fsync_sync_global();
-    eu_fsync_wait(WFE);
+    mesh_sync_global(WFE);
 }
 
 int main(void)
@@ -38,7 +36,7 @@ int main(void)
         printf("############################# ONNX_RMSNORM TEST on Tiles "
                "#############################\n");
 
-    fsync_init();
+    mesh_sync_init();
     idma_init();
     eu_init();
     spatz_init(SPATZ_BINARY_START);

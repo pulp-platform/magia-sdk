@@ -81,7 +81,7 @@ there. RTL and Verilator runs work in `$(MAGIA_RTL_DIR)/sw/tests/<test>/`.
 | `platform` | `rtl`, `verilator`, `gvsoc` | Simulation platform. Required by `make run`; `make MAGIA` and `make rtl-clean` default to `rtl`. |
 | `MAGIA_RTL_DIR` | path (`..`) | MAGIA checkout. |
 | `build_mode` | `update`, `profile`, `synth` (`update`) | How `make MAGIA` builds the RTL. |
-| `fsync` | `0`, `1` (`1`) | Includes the FractalSync network (in the mesh and in every tile) in the RTL, and is passed to the tests as the macro `FSYNC`. See [Programming models](programming-models.md#choosing-fractalsync-or-software-barriers). With `0`, the tests that use FractalSync cannot run on RTL. |
+| `fsync` | `0`, `1` (`1`) | Includes the FractalSync network (in the mesh and in every tile) in the RTL, and is passed to the tests as the macro `FSYNC`. The tests synchronize through `utils/mesh_sync.h`, which uses FractalSync with `1` and FlooNoC or AMO barriers with `0` (see [Programming models](programming-models.md#mesh-barriers-mesh_synch)). With `0`, the mgc kernels and the tests of FractalSync itself (`fsync_*`) cannot run on RTL. |
 | `fsync_mode` | `stall`, `interrupt` (`stall`) | FractalSync synchronization behaviour, built into the RTL. |
 | `gui` | `0`, `1` (`0`) | QuestaSim: opens the simulator GUI. Verilator: dumps an FST waveform (see [Verilator](verilator.md)). |
 | `fast_sim` | `0`, `1` (`0`) | QuestaSim only: disables signal tracking for faster simulation. |

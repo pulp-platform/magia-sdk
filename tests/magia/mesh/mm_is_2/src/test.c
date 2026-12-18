@@ -8,7 +8,6 @@
 #include "test.h"
 
 #include "tile.h"
-#include "fsync.h"
 #include "idma.h"
 #include "redmule.h"
 #include "eventunit.h"
@@ -19,6 +18,10 @@
 /**
  * This test aims to verify the functionality of MAGIA as a systolic array for matrix
  * multiplications, following the input-static mechanism.
+ *
+ * Barriers: mesh_sync_global() and mesh_sync_row() (utils/mesh_sync.h), FractalSync with `fsync=1`
+ * and FlooNoC barriers with `fsync=0`, so it also runs on an RTL model built without FractalSync,
+ * with any control core.
  */
 int main(void)
 {
@@ -27,8 +30,7 @@ int main(void)
      * also initialize the controllers for the idma, redmule and fsync
      */
     uint32_t hartid = get_hartid();
-
-    fsync_init();
+    mesh_sync_init();
     idma_init();
     redmule_init();
 
@@ -149,10 +151,7 @@ int main(void)
         eu_idma_wait_a2o(WAIT_MODE);
 #endif
 
-        fsync_sync_global();
-#if STALLING == 0
-        eu_fsync_wait(WAIT_MODE);
-#endif
+        mesh_sync_global(WAIT_MODE);
 
         /**
          * 3. Cycle over the timeslots.
@@ -164,10 +163,7 @@ int main(void)
              * 3a. Skip the timeslot if outside the range
              */
             if (t < t_start || t > t_end) {
-                fsync_sync_global();
-#if STALLING == 0
-                eu_fsync_wait(WAIT_MODE);
-#endif
+                mesh_sync_global(WAIT_MODE);
                 continue;
             }
 
@@ -280,10 +276,7 @@ int main(void)
              * 3f. Sync before next timeslot
              */
             pt++;
-            fsync_sync_global();
-#if STALLING == 0
-            eu_fsync_wait(WAIT_MODE);
-#endif
+            mesh_sync_global(WAIT_MODE);
         }
     }
 
@@ -291,10 +284,7 @@ int main(void)
      * 5. Check results
      */
     uint32_t errors = 0;
-    fsync_sync_row();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_row(WAIT_MODE);
     uint16_t computed, expected, diff = 0;
     for (uint8_t i = (y_id * tile_h_max); i < (y_id * tile_h_max + tile_h); i++) {
         for (uint8_t j = (x_id * (K_SIZE / MESH_X_TILES));

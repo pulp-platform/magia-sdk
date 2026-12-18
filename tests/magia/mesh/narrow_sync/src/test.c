@@ -7,7 +7,6 @@
 #include <stdint.h>
 #include "test.h"
 #include "tile.h"
-#include "fsync.h"
 #include "eventunit.h"
 
 #define WAIT_MODE WFE
@@ -28,7 +27,7 @@ int main(void)
     uint32_t receiver_x = GET_X_ID(DESTINATION_HART_ID);
     uint32_t receiver_y = GET_Y_ID(DESTINATION_HART_ID);
 
-    fsync_init();
+    mesh_sync_init();
 
 #if STALLING == 0
     eu_init();
@@ -49,10 +48,7 @@ int main(void)
     if (hartid == DESTINATION_HART_ID)
         mmio32(floo_sync_addr) = 0;
 
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_global(WAIT_MODE);
 
     if (sender)
         floo_narrow_sync_mesh(FLOO_SYNC_WORD, floo_sync_addr);
@@ -61,10 +57,7 @@ int main(void)
             ;
     }
 
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_global(WAIT_MODE);
 
     /**
      * 3. ROW Narrow synch.
@@ -77,10 +70,7 @@ int main(void)
     if (hartid == DESTINATION_HART_ID)
         mmio32(floo_sync_addr) = 0;
 
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_global(WAIT_MODE);
 
     if (sender)
         floo_narrow_sync_row(FLOO_SYNC_WORD, floo_sync_addr);
@@ -89,10 +79,7 @@ int main(void)
             ;
     }
 
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_global(WAIT_MODE);
 
     /**
      * 4. COLUMN Narrow synch.
@@ -105,10 +92,7 @@ int main(void)
     if (hartid == DESTINATION_HART_ID)
         mmio32(floo_sync_addr) = 0;
 
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_global(WAIT_MODE);
 
     if (sender)
         floo_narrow_sync_column(FLOO_SYNC_WORD, floo_sync_addr);
@@ -117,10 +101,7 @@ int main(void)
             ;
     }
 
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_global(WAIT_MODE);
 
     return 0;
 }

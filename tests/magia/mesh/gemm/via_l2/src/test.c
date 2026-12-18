@@ -7,7 +7,6 @@
 
 #include "tile.h"
 #include "utils/gemm_utils.h"
-#include "fsync.h"
 #include "idma.h"
 #include "redmule.h"
 #include "eventunit.h"
@@ -97,7 +96,7 @@ int main(void)
 
     redmule_init();
 
-    fsync_init();
+    mesh_sync_init();
 
 // Init the Event Unit controller
 #if STALLING == 0
@@ -108,8 +107,7 @@ int main(void)
     // Global barrier: ensure all tiles have completed startup (including BSS zeroing
     // in crt0.S) before any tile begins writing results to L2 output buffers.
     // Without this, slow tiles still zeroing BSS can overwrite Phase 1 results.
-    fsync_sync_global();
-    eu_fsync_wait(WAIT_MODE);
+    mesh_sync_global(WAIT_MODE);
 
     /**
      * Phase 1: GEMM1 and GEMM2 in parallel (row-parallel within each group)
@@ -183,8 +181,7 @@ int main(void)
     }
 
     // Global barrier: wait for Phase 1 to complete
-    fsync_sync_global();
-    eu_fsync_wait(WAIT_MODE);
+    mesh_sync_global(WAIT_MODE);
 
     /**
      * Phase 2: GEMM3 (row-parallel)
@@ -224,8 +221,7 @@ int main(void)
     }
 
     // Global barrier: wait for Phase 2 to complete
-    fsync_sync_global();
-    eu_fsync_wait(WAIT_MODE);
+    mesh_sync_global(WAIT_MODE);
 
     /**
      * Phase 3: GEMM4 (row-parallel)
@@ -264,8 +260,7 @@ int main(void)
     }
 
     // Global barrier: wait for Phase 3 to complete
-    fsync_sync_global();
-    eu_fsync_wait(WAIT_MODE);
+    mesh_sync_global(WAIT_MODE);
 
     /**
      * Validation: Tile 0 checks O against golden

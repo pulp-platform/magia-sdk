@@ -7,7 +7,6 @@
 #include <stdint.h>
 #include "test.h"
 #include "tile.h"
-#include "fsync.h"
 #include "eventunit.h"
 
 #define WAIT_MODE WFE
@@ -28,7 +27,7 @@ int main(void)
     uint32_t sender_x = GET_X_ID(SOURCE_HART_ID);
     uint32_t sender_y = GET_Y_ID(SOURCE_HART_ID);
 
-    fsync_init();
+    mesh_sync_init();
 
 #if STALLING == 0
     eu_init();
@@ -48,10 +47,7 @@ int main(void)
     mmio32(floo_mcast_addr) = 0;
     receiver                = 1;
 
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_global(WAIT_MODE);
 
     if (hartid == SOURCE_HART_ID)
         floo_narrow_mcast_mesh(BROADCAST_WORD, floo_mcast_addr);
@@ -60,10 +56,7 @@ int main(void)
             ;
     }
 
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_global(WAIT_MODE);
 
     if (hartid != SOURCE_HART_ID && !receiver) {
         uint32_t detected = mmio32(floo_mcast_addr);
@@ -83,10 +76,7 @@ int main(void)
     else
         receiver = 0;
 
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_global(WAIT_MODE);
 
     if (hartid == SOURCE_HART_ID)
         floo_narrow_mcast_row(BROADCAST_WORD, floo_mcast_addr);
@@ -95,10 +85,7 @@ int main(void)
             ;
     }
 
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_global(WAIT_MODE);
 
     if (hartid != SOURCE_HART_ID && !receiver) {
         uint32_t detected = mmio32(floo_mcast_addr);
@@ -118,10 +105,7 @@ int main(void)
     else
         receiver = 0;
 
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_global(WAIT_MODE);
 
     if (hartid == SOURCE_HART_ID)
         floo_narrow_mcast_column(BROADCAST_WORD, floo_mcast_addr);
@@ -130,10 +114,7 @@ int main(void)
             ;
     }
 
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_global(WAIT_MODE);
 
     if (hartid != SOURCE_HART_ID && !receiver) {
         uint32_t detected = mmio32(floo_mcast_addr);

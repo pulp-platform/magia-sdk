@@ -93,7 +93,6 @@
 #include <stdint.h>
 
 #include "tile.h"
-#include "fsync.h"
 #include "idma.h"
 #include "redmule.h"
 #include "eventunit.h"
@@ -154,14 +153,10 @@
  * eu_fsync_wait() behind it would sleep forever. The neighbour syncs in the GEMM
  * phase need no such guard: they are only reachable when MESH_X_TILES > 1, and
  * then MESH_2_POWER > 0 so they always fire. */
-static inline void mesh_barrier(fsync_controller_t *fs, eu_controller_t *eu)
+static inline void mesh_barrier(void)
 {
 #if NN_MESH_TILES > 1
-    fsync_sync_global(fs);
-    eu_fsync_wait(eu, WAIT_MODE);
-#else
-    (void)fs;
-    (void)eu;
+    mesh_sync_global(WAIT_MODE);
 #endif
 }
 
@@ -454,8 +449,7 @@ static void gemm_round(gemm_ctx_t *g, uint32_t r, post_ctx_t *pc)
             g->cyc_dma += perf_get_cycles() - t0;
         } else {
             t0 = perf_get_cycles();
-            fsync_sync_left(g->fs);
-            wait_evt(EU_FSYNC_DONE_MASK, NULL);
+            mesh_sync_left(WAIT_MODE);
             g->cyc_sync += perf_get_cycles() - t0;
 
             /* Straight L1-to-L1 pull of the neighbour's buffer: same shape, so
@@ -491,8 +485,7 @@ static void gemm_round(gemm_ctx_t *g, uint32_t r, post_ctx_t *pc)
             g->cyc_dma += perf_get_cycles() - t0;
         } else {
             t0 = perf_get_cycles();
-            fsync_sync_right();
-            wait_evt(EU_FSYNC_DONE_MASK, NULL);
+            mesh_sync_right(WAIT_MODE);
             g->cyc_sync += perf_get_cycles() - t0;
         }
     }
@@ -673,7 +666,7 @@ int main(void)
     /* ---- controllers ---- */
     perf_counters_enable(hartid);
 
-    fsync_init();
+    mesh_sync_init();
     idma_init();
     redmule_init();
 

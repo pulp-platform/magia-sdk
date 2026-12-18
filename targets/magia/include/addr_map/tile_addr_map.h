@@ -231,4 +231,17 @@
      AMO_BARRIER_SLOTS *                                                                           \
          4) ///< Tile 0's wakeup counters; add `hartid * L1_TILE_OFFSET` for another tile.
 /** @} */
+
+/** @name FlooNoC barrier words, see utils/mesh_sync.h
+ *  Reserved in every tile's L1, right below the AMO barrier counters: the address of the
+ *  floo_narrow_barrier_*() calls of mesh_sync_global/row/col(). Overwritten by every barrier, no
+ *  initialization needed. The L1 allocator stops below them (L1_TILE_END).
+ *  @{ */
+#define NOC_BARRIER_SIZE (16) ///< Mesh, row and column word, plus one spare, in bytes.
+#define L1_NOC_BARRIER_OFFSET                                                                      \
+    (L1_BARRIER_OFFSET - NOC_BARRIER_SIZE) ///< Offset of the words from a tile's L1 base.
+#define NOC_BARRIER_MESH (0x0)             ///< Offset of the mesh barrier word.
+#define NOC_BARRIER_ROW  (0x4)             ///< Offset of the row barrier word.
+#define NOC_BARRIER_COL  (0x8)             ///< Offset of the column barrier word.
+/** @} */
 #endif // _TILE_ADDR_MAP_INCLUDE_GUARD_

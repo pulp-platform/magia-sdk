@@ -75,16 +75,18 @@ static inline void delay(uint32_t n)
 int main(void)
 {
     static const char *const name[N_BAR] = {"mesh", "row", "column"};
-    uint32_t hartid = get_hartid();
-    uint32_t mine   = get_l1_base(hartid) + DATA_OFFSET;
-    uint32_t errors = 0;
-    uint32_t round  = 0;
+    uint32_t hartid                      = get_hartid();
+    uint32_t mine                        = get_l1_base(hartid) + DATA_OFFSET;
+    uint32_t errors                      = 0;
+    uint32_t round                       = 0;
 
     for (int type = 0; type < N_BAR; type++) {
-        uint32_t n      = (type == BAR_MESH) ? NUM_HARTS : (type == BAR_ROW) ? MESH_X_TILES
-                                                                             : MESH_Y_TILES;
-        uint32_t me     = (type == BAR_MESH) ? hartid : (type == BAR_ROW) ? GET_X_ID(hartid)
-                                                                          : GET_Y_ID(hartid);
+        uint32_t n      = (type == BAR_MESH)  ? NUM_HARTS
+                          : (type == BAR_ROW) ? MESH_X_TILES
+                                              : MESH_Y_TILES;
+        uint32_t me     = (type == BAR_MESH)  ? hartid
+                          : (type == BAR_ROW) ? GET_X_ID(hartid)
+                                              : GET_Y_ID(hartid);
         uint32_t addr   = get_l1_base(member(type, hartid, 0)) + BARRIER_OFFSET + 4 * type;
         uint32_t errs_t = 0;
 

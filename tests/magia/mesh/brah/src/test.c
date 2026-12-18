@@ -10,7 +10,6 @@
 #include "test.h"
 #include "tile.h"
 #include "idma.h"
-#include "fsync.h"
 #include "eventunit.h"
 
 #define WAIT_MODE      WFE
@@ -28,7 +27,7 @@ int main(void)
 
     idma_init();
 
-    fsync_init();
+    mesh_sync_init();
 
 #if STALLING == 0
     eu_init();
@@ -47,10 +46,7 @@ int main(void)
     }
 
     // Sync all tiles before measurement
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_global(WAIT_MODE);
 
     // Array to store cycles for each repetition
     uint32_t cycles_array[REPEATS];

@@ -8,7 +8,6 @@
 #include "test.h"
 
 #include "tile.h"
-#include "fsync.h"
 #include "idma.h"
 #include "redmule.h"
 #include "eventunit.h"
@@ -28,7 +27,7 @@ int main(void)
      */
     uint32_t hartid = get_hartid();
 
-    fsync_init();
+    mesh_sync_init();
     idma_init();
     redmule_init();
 
@@ -136,10 +135,7 @@ int main(void)
         eu_idma_wait_a2o(WAIT_MODE);
 #endif
 
-        fsync_sync_global();
-#if STALLING == 0
-        eu_fsync_wait(WAIT_MODE);
-#endif
+        mesh_sync_global(WAIT_MODE);
 
         /**
          * 3. Cycle over the timeslots.
@@ -150,10 +146,7 @@ int main(void)
              * 3a. Skip the timeslot if outside the range
              */
             if (t < t_start || t > t_end) {
-                fsync_sync_global();
-#if STALLING == 0
-                eu_fsync_wait(WAIT_MODE);
-#endif
+                mesh_sync_global(WAIT_MODE);
                 continue;
             }
 
@@ -274,20 +267,14 @@ int main(void)
              * 3f. Sync before next timeslot
              */
             pt++;
-            fsync_sync_global();
-#if STALLING == 0
-            eu_fsync_wait(WAIT_MODE);
-#endif
+            mesh_sync_global(WAIT_MODE);
         }
     }
 
     /**
      * 5. Check results (WILL ONLY WORK IF THE DIMENSIONS ARE A PERFECT MULTIPLE OF THE MESH DIM)
      */
-    fsync_sync_col();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_col(WAIT_MODE);
     uint32_t errors = 0;
     uint16_t computed, expected, diff = 0;
     for (int i = (y_id * (M_SIZE / MESH_Y_TILES)); i < ((y_id + 1) * (M_SIZE / MESH_Y_TILES));

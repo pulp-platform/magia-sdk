@@ -8,7 +8,6 @@
 #include "test.h"
 #include "tile.h"
 #include "idma.h"
-#include "fsync.h"
 #include "eventunit.h"
 
 #define WAIT_MODE WFE
@@ -38,7 +37,7 @@ int main(void)
 
     idma_init();
 
-    fsync_init();
+    mesh_sync_init();
 
 #if STALLING == 0
     eu_init();
@@ -78,10 +77,7 @@ int main(void)
     else
         reciever_flag = 0;
 
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_global(WAIT_MODE);
 
     if (hartid == SOURCE_HART_ID) {
         idma_collective_1d(dst_addr, src_addr, BUF_SIZE, ROW_MASK, MULTICAST);
@@ -90,10 +86,7 @@ int main(void)
 #endif
     }
 
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_global(WAIT_MODE);
 
     if (hartid != SOURCE_HART_ID) {
         uint32_t group_errors = 0;
@@ -119,10 +112,7 @@ int main(void)
     else
         reciever_flag = 0;
 
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_global(WAIT_MODE);
 
     if (hartid == SOURCE_HART_ID) {
         idma_collective_1d(dst_addr, src_addr, BUF_SIZE, COLUMN_MASK, MULTICAST);
@@ -131,10 +121,7 @@ int main(void)
 #endif
     }
 
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_global(WAIT_MODE);
 
     if (hartid != SOURCE_HART_ID) {
         uint32_t group_errors = 0;
@@ -159,10 +146,7 @@ int main(void)
 
     reciever_flag = 1;
 
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_global(WAIT_MODE);
 
     if (hartid == SOURCE_HART_ID) {
         idma_collective_1d(dst_addr, src_addr, BUF_SIZE, MESH_MASK, MULTICAST);
@@ -171,10 +155,7 @@ int main(void)
 #endif
     }
 
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_global(WAIT_MODE);
 
     if (hartid != SOURCE_HART_ID) {
         uint32_t group_errors = 0;

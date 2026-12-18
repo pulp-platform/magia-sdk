@@ -7,7 +7,6 @@
 #include <stdint.h>
 #include "test.h"
 #include "tile.h"
-#include "fsync.h"
 #include "eventunit.h"
 
 #define WAIT_MODE WFE
@@ -26,11 +25,11 @@
  * changes, so a wrong result is reported instead of hanging the test.
  */
 
-#define N_OPS (6)
+#define N_OPS     (6)
 
-static const uint32_t ops[N_OPS]      = {INT_ADD, INT_MUL, INT_MINS, INT_MINU, INT_MAXS, INT_MAXU};
-static const char *const op_names[N_OPS] = {"INT_ADD",  "INT_MUL",  "INT_MINS",
-                                            "INT_MINU", "INT_MAXS", "INT_MAXU"};
+static const uint32_t ops[N_OPS] = {INT_ADD, INT_MUL, INT_MINS, INT_MINU, INT_MAXS, INT_MAXU};
+static const char *const op_names[N_OPS] = {
+    "INT_ADD", "INT_MUL", "INT_MINS", "INT_MINU", "INT_MAXS", "INT_MAXU"};
 
 /** Operand of tile h: odd (so that products never become 0), negative for odd h. */
 static inline uint32_t operand(uint32_t h)
@@ -43,27 +42,24 @@ static inline uint32_t operand(uint32_t h)
 static uint32_t reduce_sw(uint32_t op, uint32_t a, uint32_t b)
 {
     switch (op) {
-        case INT_ADD:
-            return a + b;
-        case INT_MUL:
-            return a * b;
-        case INT_MINS:
-            return ((int32_t)a < (int32_t)b) ? a : b;
-        case INT_MINU:
-            return (a < b) ? a : b;
-        case INT_MAXS:
-            return ((int32_t)a > (int32_t)b) ? a : b;
-        default: // INT_MAXU
-            return (a > b) ? a : b;
+    case INT_ADD:
+        return a + b;
+    case INT_MUL:
+        return a * b;
+    case INT_MINS:
+        return ((int32_t)a < (int32_t)b) ? a : b;
+    case INT_MINU:
+        return (a < b) ? a : b;
+    case INT_MAXS:
+        return ((int32_t)a > (int32_t)b) ? a : b;
+    default: // INT_MAXU
+        return (a > b) ? a : b;
     }
 }
 
 static inline void sync_all(void)
 {
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WAIT_MODE);
-#endif
+    mesh_sync_global(WAIT_MODE);
 }
 
 /** Sets a result word to EMPTY_WORD, visible before the next barrier (fsync does not fence). */
@@ -84,13 +80,17 @@ static inline uint32_t wait_word(uint32_t addr)
 static uint32_t check(const char *group, uint32_t op_idx, uint32_t detected, uint32_t expected)
 {
     if (expected == EMPTY_WORD) {
-        printf("NARROW %s %s: expected result equals EMPTY_WORD, change the operands\n", group,
+        printf("NARROW %s %s: expected result equals EMPTY_WORD, change the operands\n",
+               group,
                op_names[op_idx]);
         return 1;
     }
     if (detected != expected) {
-        printf("NARROW %s %s ERROR: detected 0x%x, expected 0x%x\n", group, op_names[op_idx],
-               detected, expected);
+        printf("NARROW %s %s ERROR: detected 0x%x, expected 0x%x\n",
+               group,
+               op_names[op_idx],
+               detected,
+               expected);
         return 1;
     }
     return 0;
@@ -109,7 +109,7 @@ int main(void)
     uint32_t receiver_x = GET_X_ID(DESTINATION_HART_ID);
     uint32_t receiver_y = GET_Y_ID(DESTINATION_HART_ID);
 
-    fsync_init();
+    mesh_sync_init();
 
 #if STALLING == 0
     eu_init();

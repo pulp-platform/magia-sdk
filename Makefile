@@ -75,8 +75,8 @@ verilator_threads	?= 4
 # predating platform= keep working unchanged.
 hw_platform	:= $(if $(platform),$(platform),rtl)
 
-# Include fsync in RTL model. Also passed to the tests as -DFSYNC: tests that support it (e.g.
-# mm_is_2) use the software AMO barriers instead of FractalSync with fsync=0.
+# Include fsync in RTL model. Also passed to the tests as -DFSYNC: the barriers of
+# utils/mesh_sync.h use FractalSync with fsync=1, FlooNoC or AMO barriers with fsync=0.
 fsync ?= 1
 
 # Simulator inputs, relative to the test build dir. Same contract for questasim

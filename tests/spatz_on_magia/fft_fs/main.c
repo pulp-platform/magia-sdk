@@ -4,7 +4,6 @@
 
 #include "tile.h"
 #include "eventunit.h"
-#include "fsync.h"
 
 #include "compare_utils.h"
 #include "data.h"
@@ -204,12 +203,11 @@ int main(void)
 {
     int ret = 0;
 
-    fsync_init();
+    mesh_sync_init();
 
     eu_init();
 
-    fsync_sync_global();
-    eu_fsync_wait(WFE);
+    mesh_sync_global(WFE);
 
     if (HID == 0) {
         printf("\n############################### FFT_FS TEST on %d Tiles "

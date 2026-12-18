@@ -26,7 +26,6 @@
 #include "tile.h"
 #include "idma.h"
 #include "eventunit.h"
-#include "fsync.h"
 
 #define X_BASE      get_l1_base(get_hartid())
 #define Y_BASE      get_l1_base(get_hartid() + 12288)
@@ -50,7 +49,7 @@ int main(void)
 
     idma_init();
 
-    fsync_init();
+    mesh_sync_init();
 
     uint32_t y_id         = GET_Y_ID(hartid);
     uint32_t x_id         = GET_X_ID(hartid);
@@ -61,10 +60,7 @@ int main(void)
     eu_clear_events(0xFFFFFFFF);
 #endif
 
-    fsync_sync_global();
-#if STALLING == 0
-    eu_fsync_wait(WFE);
-#endif
+    mesh_sync_global(WFE);
 
     uint32_t dst_addr;
     uint32_t src_addr;

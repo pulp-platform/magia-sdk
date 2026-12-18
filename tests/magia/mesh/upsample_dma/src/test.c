@@ -9,7 +9,6 @@
 
 #include "tile.h"
 #include "idma.h"
-#include "fsync.h"
 #include "eventunit.h"
 #include "mg_idma.h"
 
@@ -32,8 +31,7 @@ static uint16_t y_l2[4 * UP_H * UP_W * UP_C] L2EXT;
 
 static void sync(void)
 {
-    fsync_sync_global();
-    eu_fsync_wait(WFE);
+    mesh_sync_global(WFE);
 }
 
 static uint32_t seg_end(uint32_t p, uint32_t p1, uint32_t w)
@@ -88,7 +86,7 @@ int main(void)
 {
     uint32_t n = UP_H * UP_W * UP_C, errors = 0, t0, t1;
 
-    fsync_init();
+    mesh_sync_init();
     idma_init();
     eu_init();
     perf_init();
