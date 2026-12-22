@@ -6,9 +6,10 @@
 // Enrico Zelioli <ezelioli@iis.ee.ethz.ch>
 //
 // MAGIA: port of hero-tools/apps/omp/basic/gesummv/gesummv.h (Snitch-only in HERO).
-// The host wrapper, the target region and its arguments are unchanged. SPMD as
-// in HERO: every tile runs the target region, the tiles take the place of the
-// 8 Snitch compute cores and tile 0 that of the DMA core (core_idx == 8):
+// The host wrapper takes the device (HERO: device(1)), the target region and
+// its arguments are unchanged. SPMD as in HERO: every tile runs the target
+// region, the tiles take the place of the 8 Snitch compute cores and tile 0
+// that of the DMA core (core_idx == 8):
 //   - core_idx -> omp_get_thread_num(), pulp_barrier() -> omp_magia_barrier()
 //     (kmp_magia.h); tile t computes rows I + t, I += number of tiles;
 //   - the serial part (l1_tmp_1 += l1_tmp_2, copy to out) runs on tile 0 only;
@@ -76,7 +77,8 @@ __device DTYPE l1_tmp_1[BUF_SIZE];
 __device DTYPE l1_tmp_2[BUF_SIZE];
 #pragma omp end declare target
 
-int gesummv(uint32_t out_,
+int gesummv(int dev,
+            uint32_t out_,
             uint32_t A_,
             uint32_t B_,
             uint32_t x_,
@@ -92,7 +94,7 @@ int gesummv(uint32_t out_,
         return -1;
     }
 
-#pragma omp target device(1) map(to : n_, d_, out_, A_, B_, x_, y_)
+#pragma omp target device(dev) map(to : n_, d_, out_, A_, B_, x_, y_)
     {
         // Avoid argument optimization
         volatile uint32_t out__ = out_;

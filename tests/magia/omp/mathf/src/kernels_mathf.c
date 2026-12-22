@@ -7,7 +7,8 @@
 // MAGIA: OpenMP offload of a kernel that calls math.h functions (sinf, cosf).
 // Checks that the picolibc math library built for rv32imc_zfinx runs on the
 // CV32E40P FPU (zfinx instructions) instead of soft-float helpers.
-// The host wrapper follows the axpy test; test_mathf.c is the fake host.
+// The host wrapper follows the axpy test (device as parameter); test_mathf.c
+// is the fake host.
 
 //////////////////////////////
 // Host wrapper             //
@@ -17,9 +18,10 @@
 
 void dev_mathf(uint64_t x_phys, uint64_t s_phys, uint64_t c_phys, uint32_t n);
 
-int mathf(uint64_t x_phys, uint64_t s_phys, uint64_t c_phys, uint32_t n)
+int mathf(int dev, uint64_t x_phys, uint64_t s_phys, uint64_t c_phys,
+          uint32_t n)
 {
-#pragma omp target device(1) map(to : x_phys, s_phys, c_phys, n)
+#pragma omp target device(dev) map(to : x_phys, s_phys, c_phys, n)
     {
         (volatile uint64_t)x_phys;
         (volatile uint64_t)s_phys;

@@ -7,7 +7,8 @@
 //
 // MAGIA: gesummv of ../../gesummv/src/gesummv.h with the iDMA moving data
 // L2 <-> L1, as the HERO Snitch version does with its DMA core. The host
-// wrapper, the target region and its arguments are unchanged (same fake host).
+// wrapper (device as parameter), the target region and its arguments are the
+// same as in gesummv.h (same fake host).
 // SPMD: tile t computes rows r = t, t + T, t + 2T, ... (T = number of tiles),
 // as in gesummv.h, but each tile:
 //   1) copies x, y (whole) and its rows of A and B from L2 to its own L1
@@ -114,7 +115,8 @@ static void gesummv_tile(const uint32_t out,
 
 #pragma omp end declare target
 
-int gesummv(uint32_t out_,
+int gesummv(int dev,
+            uint32_t out_,
             uint32_t A_,
             uint32_t B_,
             uint32_t x_,
@@ -130,7 +132,7 @@ int gesummv(uint32_t out_,
         return -1;
     }
 
-#pragma omp target device(1) map(to : n_, d_, out_, A_, B_, x_, y_)
+#pragma omp target device(dev) map(to : n_, d_, out_, A_, B_, x_, y_)
     {
         // Avoid argument optimization
         volatile uint32_t out__ = out_;

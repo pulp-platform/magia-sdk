@@ -18,33 +18,33 @@
 #include <stdint.h>
 #include "hero_64_magia.h"
 #else
-// TODO(RTEMS host): the host side is discarded today. To use regions() as the
-// real host program, compile it with the RTEMS triple (see omp/hero_magia.cmake)
-// and link it with libomptarget + plugin.
+// Host side: compiled by clang for RTEMS by test_ompc_offload in
+// cpu-benchmarks-collection (minimal libomptarget + MAGIA plugin), with the
+// device as parameter of regions() (HERO: device(1)).
 
 typedef unsigned int uint32_t;
 #endif
 
 #pragma omp begin declare target device_type(host)
-int regions(void)
+int regions(int dev)
 {
     uint32_t tmp_1 = 5;
     uint32_t tmp_2 = 10;
 
     // offload_benchmark: "enter_omp_init" / "enter_omp_nop"
-#pragma omp target device(1)
+#pragma omp target device(dev)
     {
         asm volatile("nop");
     }
 
     // offload_benchmark: "enter_omp_map_to"
-#pragma omp target device(1) map(to : tmp_1)
+#pragma omp target device(dev) map(to : tmp_1)
     {
         volatile uint32_t local_tmp_1 = tmp_1;
     }
 
     // offload_benchmark: "enter_omp_map_to_from"
-#pragma omp target device(1) map(tofrom : tmp_1, tmp_2)
+#pragma omp target device(dev) map(tofrom : tmp_1, tmp_2)
     {
         tmp_1 = tmp_2;
     }

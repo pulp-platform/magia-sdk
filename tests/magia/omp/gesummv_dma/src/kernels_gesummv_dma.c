@@ -19,8 +19,9 @@
 #include "hero_64_magia.h"
 ////// HOST includes /////
 #else
-// TODO(RTEMS host): the host side is discarded today (see kernels_omp.c).
-// Minimal declarations instead of the Linux headers of main.c.
+// Host side, also compiled by clang for RTEMS (test_ompc_gesummv_dma in
+// cpu-benchmarks-collection): minimal declarations instead of the Linux
+// headers of main.c.
 typedef unsigned int uint32_t;
 int printf(const char *, ...);
 #endif
@@ -28,8 +29,8 @@ int printf(const char *, ...);
 #include "gesummv_dma.h"
 ///// END includes /////
 
-void kernel_1()
+void kernel_1(int dev)
 {
-#pragma omp target device(1)
+#pragma omp target device(dev)
     asm volatile("nop");
 }

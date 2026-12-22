@@ -6,7 +6,7 @@
 //
 // MAGIA: axpy with the iDMA moving data L2 <-> L1, as the HERO Snitch kernel
 // (hero-tools/apps/omp/basic/axpy/axpy_snitch.c) does with its DMA core.
-// Same host wrapper and same split of y over the tiles as tests/magia/omp/axpy,
+// Same host wrapper (device as parameter) and split of y as omp/axpy,
 // but each tile:
 //   1) copies its block of x and y from L2 to its own L1 (iDMA, L2 -> L1);
 //   2) computes y = alpha * x + y in L1;
@@ -24,9 +24,9 @@
 
 void dev_axpy_dma(uint64_t x_phys, uint64_t y_phys, float alpha, uint32_t n);
 
-int axpy_dma(uint64_t x_phys, uint64_t y_phys, float alpha, uint32_t n)
+int axpy_dma(int dev, uint64_t x_phys, uint64_t y_phys, float alpha, uint32_t n)
 {
-#pragma omp target device(1) map(to : x_phys, y_phys, alpha, n)
+#pragma omp target device(dev) map(to : x_phys, y_phys, alpha, n)
     {
         (volatile uint64_t)x_phys;
         (volatile uint64_t)y_phys;

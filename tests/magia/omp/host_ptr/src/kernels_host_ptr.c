@@ -33,12 +33,13 @@
 
 void dev_host_ptr(uint64_t desc, double d, uint64_t k, float f);
 
-// One target region. The kernel arguments follow the order in which the
-// region uses the variables: desc (mapped: address), d and k (firstprivate,
-// 64 bits: address of a copy), f (firstprivate, 32 bits: the value itself).
-int host_ptr(uint64_t desc, double d, uint64_t k, float f)
+// One target region, on the device given by the caller (HERO: device(1)). The
+// kernel arguments follow the order in which the region uses the variables:
+// desc (mapped: address), d and k (firstprivate, 64 bits: address of a copy), f
+// (firstprivate, 32 bits: the value itself).
+int host_ptr(int dev, uint64_t desc, double d, uint64_t k, float f)
 {
-#pragma omp target device(1) map(to : desc) firstprivate(d, k, f)
+#pragma omp target device(dev) map(to : desc) firstprivate(d, k, f)
     {
         (volatile uint64_t)desc;
         (volatile double)d;

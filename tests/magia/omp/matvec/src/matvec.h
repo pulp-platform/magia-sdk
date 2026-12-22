@@ -5,12 +5,13 @@
 // Cyril Koenig <cykoenig@iis.ee.ethz.ch>
 //
 // MAGIA: port of hero-tools/apps/omp/basic/matvec/matvec.h (generic, non-Snitch
-// variant). The host wrapper and the target region are unchanged. SPMD as in
-// HERO: every tile runs the target region and "omp parallel for" splits the
-// CORES rows of each block among the tiles (one thread per tile, kmp_magia.c).
-// x and the rows of w are read directly from L2 by the control core of each
-// tile (HERO: L1 buffers filled by double-buffered DMA). fdotp_32b is plain C,
-// compiled to zfinx FP instructions by the CV32 llc (omp/hero_magia.cmake).
+// variant). The host wrapper takes the device (HERO: device(1)), the target
+// region is unchanged. SPMD as in HERO: every tile runs the target region and
+// "omp parallel for" splits the CORES rows of each block among the tiles (one
+// thread per tile, kmp_magia.c). x and the rows of w are read directly from L2
+// by the control core of each tile (HERO: L1 buffers filled by double-buffered
+// DMA). fdotp_32b is plain C, compiled to zfinx FP instructions by the CV32 llc
+// (omp/hero_magia.cmake).
 
 #pragma once
 
@@ -37,7 +38,8 @@ fdotp_32b(__device const DTYPE *a, __device const DTYPE *b, __device DTYPE *c, u
 
 #endif // __HERO_DEV
 
-int matvec(DTYPE *xout_,
+int matvec(int dev,
+           DTYPE *xout_,
            uint32_t xout_p_,
            DTYPE *x_,
            uint32_t x_p_,
@@ -56,7 +58,7 @@ int matvec(DTYPE *xout_,
     snprintf(toprint, 128, "enter_omp_matvec-%u", n_);
     hero_add_timestamp(toprint, __func__, 0);
 
-#pragma omp target device(1) map(to : n_, d_, xout_p_, x_p_, w_p_)
+#pragma omp target device(dev) map(to : n_, d_, xout_p_, x_p_, w_p_)
     {
         volatile uint32_t n      = n_;
         volatile uint32_t d      = d_;
