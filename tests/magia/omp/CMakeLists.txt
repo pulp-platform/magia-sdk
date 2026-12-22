@@ -16,6 +16,7 @@ if(HERO_FOUND)
   add_subdirectory(gesummv)
   add_subdirectory(gesummv_dma)
   add_subdirectory(mathf)
+  add_subdirectory(globals)
   # 64-bit __host pointers: mixed data model of the CV32 LLVM 23 only
   if(OMP_TOOLCHAIN STREQUAL "llvm23")
     add_subdirectory(host_ptr)
