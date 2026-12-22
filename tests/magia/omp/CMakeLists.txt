@@ -21,6 +21,12 @@ if(HERO_FOUND)
   if(OMP_TOOLCHAIN STREQUAL "llvm23")
     add_subdirectory(host_ptr)
   endif()
+  # Plain OpenMP pointers in the target regions (translated by the host
+  # libomptarget): 32-bit unqualified device pointers of the CV32 LLVM 23 only
+  if(OMP_TOOLCHAIN STREQUAL "llvm23")
+    add_subdirectory(implicit_ptr)
+    add_subdirectory(axpy_implicit)
+  endif()
 else()
   message(STATUS "[MAGIA-SDK] OpenMP toolchain '${OMP_TOOLCHAIN}' not found (HERO: ${HERO_INSTALL}, "
                  "CV32 LLVM: ${CV32_LLVM_INSTALL}): skipping the OpenMP tests "
