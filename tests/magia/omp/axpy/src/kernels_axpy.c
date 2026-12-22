@@ -6,7 +6,8 @@
 // Enrico Zelioli <ezelioli@iis.ee.ethz.ch>
 //
 // MAGIA: port of hero-tools/apps/omp/basic/axpy/axpy_snitch.c.
-// The host wrapper is unchanged. SPMD as in HERO: the device kernel runs on the
+// The host wrapper takes the device (HERO: device(1)): an RTEMS host built by
+// clang uses both MAGIA devices. SPMD as in HERO: the device kernel runs on the
 // control core (CV32E40P) of every tile, each tile updates its own block of y
 // (core_idx -> omp_get_thread_num()). x and y are accessed directly in L2: no
 // Snitch L1 double buffering or DMA core. The hand-written Snitch asm loop
@@ -20,9 +21,9 @@
 
 void dev_axpy(uint64_t x_phys, uint64_t y_phys, float alpha, uint32_t n);
 
-int axpy(uint64_t x_phys, uint64_t y_phys, float alpha, uint32_t n)
+int axpy(int dev, uint64_t x_phys, uint64_t y_phys, float alpha, uint32_t n)
 {
-#pragma omp target device(1) map(to : x_phys, y_phys, alpha, n)
+#pragma omp target device(dev) map(to : x_phys, y_phys, alpha, n)
     {
         (volatile uint64_t)x_phys;
         (volatile uint64_t)y_phys;
