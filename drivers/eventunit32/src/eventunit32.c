@@ -129,9 +129,9 @@ uint32_t eu32_idma_wait_direction(uint32_t direction, eu_wait_mode_t mode)
     return retval; // 1M cycle timeout
 }
 
-// eu32_idma_wait_a2o / eu32_idma_wait_o2a are now static inline (see
-// eventunit32.h), so they cannot be alias targets; the external symbols are
-// exposed via thin wrappers further down for legacy/test callers.
+// eu32_idma_wait / eu32_idma_wait_a2o / eu32_idma_wait_o2a are static inline (see
+// eventunit32.h), so they cannot be alias targets; the HAL symbols are exported
+// through thin wrappers at the end of this file.
 
 /**
  * @brief Check if any iDMA transfer has completed.
@@ -298,9 +298,9 @@ uint32_t __attribute__((used, visibility("default"))) eu_redmule_wait(eu_wait_mo
 {
     return eu32_redmule_wait(mode);
 }
-// eu32_idma_wait_a2o / eu32_idma_wait_o2a are now static inlines (see
-// eventunit32.h), so they cannot be alias targets; expose the external symbols
-// via thin wrappers for legacy/test callers.
+// eu32_redmule_wait and the eu32_idma_wait* functions are static inline (see
+// eventunit32.h), so they cannot be alias targets: the HAL symbols are thin
+// wrappers around them.
 uint32_t __attribute__((used, visibility("default"))) eu_idma_wait_a2o(eu_wait_mode_t mode)
 {
     return eu32_idma_wait_a2o(mode);
@@ -321,13 +321,16 @@ extern uint32_t eu_fsync_wait(eu_wait_mode_t mode)
 extern uint32_t eu_spatz_wait(eu_wait_mode_t mode)
     __attribute__((alias("eu32_spatz_wait"), used, visibility("default")));
 
-// LEGACY APIs, DO NOT USE!!!!!
+// LEGACY API, DO NOT USE: eu_idma_wait_a2o() / eu_idma_wait_o2a() replace it
+extern uint32_t eu_idma_wait_direction(uint32_t direction, eu_wait_mode_t mode)
+    __attribute__((alias("eu32_idma_wait_direction"), used, visibility("default")));
+
+// Non-blocking queries: they read the raw event buffer and do not clear it. A caller that
+// consumes an event clears it itself with eu_clear_events() (see eu_isa_utils.h).
 extern uint32_t eu_redmule_is_busy()
     __attribute__((alias("eu32_redmule_is_busy"), used, visibility("default")));
 extern uint32_t eu_redmule_is_done()
     __attribute__((alias("eu32_redmule_is_done"), used, visibility("default")));
-extern uint32_t eu_idma_wait_direction(uint32_t direction, eu_wait_mode_t mode)
-    __attribute__((alias("eu32_idma_wait_direction"), used, visibility("default")));
 extern uint32_t eu_idma_is_done()
     __attribute__((alias("eu32_idma_is_done"), used, visibility("default")));
 extern uint32_t eu_idma_a2o_is_done()

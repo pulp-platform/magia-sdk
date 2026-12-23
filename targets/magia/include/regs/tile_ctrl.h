@@ -429,4 +429,20 @@ typedef enum {
  */
 #define CLUSTER_EU_SW_EVT_BIT(id) (4u + (id))
 
+//=============================================================================
+// HCI Arbiter registers
+//=============================================================================
+
+#define HCI_ARB_CTRL              (HCI_ARB_CTRL_BASE + 0x00)           /* Wide-vs-narrow arbiter */
+#define HCI_ARB_CTRL_TREE(n)      (HCI_ARB_CTRL_BASE + 0x04 + 4 * (n)) /* Wide tree node n, below */
+#define HCI_ARB_TREE_DMA_OUT      (0) /* DMA out read (high) vs out write */
+#define HCI_ARB_TREE_DMA_IN       (1) /* DMA in read (high) vs in write */
+#define HCI_ARB_TREE_DMA          (2) /* DMA out channels (high) vs in channels */
+#define HCI_ARB_TREE_REDMULE      (3) /* DMA (high) vs RedMulE, only with RedMulE */
+#define HCI_ARB_CTRL_DEFAULT                                                                       \
+    (0x00000000u) /* Denominator 0: default ratio of magia_hci_interconnect */
+#define HCI_ARB_INVERT_PRIO (1u << 0)
+#define HCI_ARB_PRIO_NUM(n) (((n) & 0xFFu) << 8)
+#define HCI_ARB_PRIO_DEN(n) (((n) & 0xFFu) << 16)
+
 #endif // _TILE_REG_DEFS_
