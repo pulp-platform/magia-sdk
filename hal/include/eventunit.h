@@ -12,12 +12,12 @@
  * This header only declares the HAL symbols. hal/src/eventunit.c contains no definitions: on the
  * `magia` target the `hal` library links `eu_lib` (drivers/eventunit32). Its eventunit32.c
  * defines the `eu32_*` functions and exports most HAL names as GCC aliases of them
- * (`__attribute__((alias("eu32_...")))`). eu_redmule_wait(), eu_idma_wait_a2o() and
- * eu_idma_wait_o2a() are instead thin out-of-line wrappers around the `static inline`
- * eu32_redmule_wait(), eu32_idma_wait_a2o() and eu32_idma_wait_o2a() of eventunit32.h (an alias
- * cannot target an inline function). eu_idma_wait() has no definition in the driver (only the
- * inline eu32_idma_wait() exists). The driver marks the non-wait query functions and
- * eu_idma_wait_direction() as legacy APIs ("DO NOT USE").
+ * (`__attribute__((alias("eu32_...")))`). eu_redmule_wait(), eu_idma_wait(), eu_idma_wait_a2o()
+ * and eu_idma_wait_o2a() are instead thin out-of-line wrappers around the `static inline`
+ * eu32_redmule_wait(), eu32_idma_wait(), eu32_idma_wait_a2o() and eu32_idma_wait_o2a() of
+ * eventunit32.h (an alias cannot target an inline function). The driver marks
+ * eu_idma_wait_direction() as a legacy API ("DO NOT USE"); the non-wait query functions are the
+ * non-blocking way to poll completions.
  *
  * Semantics of the driver implementation:
  * - The `*_wait()` functions enable the event bits in the core event mask, then wait according
@@ -101,6 +101,17 @@ extern uint32_t eu_redmule_is_done();
  * @return Non-zero if specified direction completed, 0 if timeout/error.
  */
 extern uint32_t eu_idma_wait_direction(uint32_t direction, eu_wait_mode_t mode);
+
+/**
+ * @brief Wait for an iDMA completion in either direction.
+ *
+ * Returns on the first A2O-done or O2A-done event, then clears both events: a completion in the
+ * other direction that is already pending is cleared too.
+ *
+ * @param[in] mode  Wait mode (polling, WFE, etc.).
+ * @return Non-zero if an iDMA transfer completed, 0 if timeout/error.
+ */
+extern uint32_t eu_idma_wait(eu_wait_mode_t mode);
 
 /**
  * @brief Wait for L2->L1 (AXI2OBI) completion specifically.

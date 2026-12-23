@@ -91,6 +91,30 @@ static inline void sentinel_end()
     asm volatile("addi x0, x0, 0x5FF" ::);
 }
 
+/** @brief Emit the sentinel NOP `addi x0, x0, 0x404` (distinctive marker NOP). */
+static inline void sentinel_instr_id()
+{
+    asm volatile("addi x0, x0, 0x404" ::);
+}
+
+/** @brief Emit the sentinel NOP `addi x0, x0, 0x505` (distinctive marker NOP). */
+static inline void sentinel_instr_ex()
+{
+    asm volatile("addi x0, x0, 0x505" ::);
+}
+
+/** @brief Enable the cycle counter: clear bit 0 (CY) of CSR 0x320 (mcountinhibit). */
+static inline void ccount_en()
+{
+    asm volatile("csrrci zero, 0x320, 0x1" ::);
+}
+
+/** @brief Disable the cycle counter: set bit 0 (CY) of CSR 0x320 (mcountinhibit). */
+static inline void ccount_dis()
+{
+    asm volatile("csrrsi zero, 0x320, 0x1" ::);
+}
+
 /**
  * @name Categorised sentinel accumulators
  *
