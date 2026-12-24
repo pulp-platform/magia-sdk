@@ -34,26 +34,39 @@ To check a GVSoC without running anything, from the top of magia-sdk:
 |---|---|---|---|
 | GVSoC | see above | `~/gvsoc` | `GVSOC` |
 | QEMU (Chips-IT) | `chips-it` | `~/qemu` (binary in `build/`) | `QEMU_DIR` |
-| cpu-benchmarks-collection | `rr/rtems_ubsan` | `~/cpu-benchmarks-collection` | `CBC` |
+| cpu-benchmarks-collection | `rr/LLVM23_rtl_new_toolchain` | `~/cpu-benchmarks-collection` | `CBC` |
 
-RTEMS must have been built once (`make rtems` in cpu-benchmarks-collection).
+RTEMS must have been built once (`make rtems` in cpu-benchmarks-collection). For
+`--compiler clang` its LLVM 23 toolchain is needed too (`make rtems-toolchain-llvm`).
 
 ## Usage
 
-From the top of magia-sdk, with the HERO (LLVM 15) and CV32 toolchains (see
-`omp/hero_magia.cmake`):
+From the top of magia-sdk, with the CV32 LLVM 23 toolchain (`omp_tc=llvm23`, the
+default of this branch; see `omp/hero_magia.cmake`):
 
-    export HERO_INSTALL=<HERO install dir> CV32_LLVM_INSTALL=<CV32 LLVM install dir>
+    export CV32_LLVM_INSTALL=<CV32 LLVM install dir>
     make build tiles=4 spatz=0 test="test_omp_offload test_omp_axpy test_omp_axpy_dma \
-        test_omp_matvec test_omp_gesummv test_omp_gesummv_dma test_omp_mathf"
-    scripts/host_omp/run_rtems_omp_samples.sh               # all the samples
-    scripts/host_omp/run_rtems_omp_samples.sh axpy matvec   # some of them
+        test_omp_matvec test_omp_gesummv test_omp_gesummv_dma test_omp_mathf \
+        test_omp_host_ptr test_omp_globals test_omp_implicit_ptr test_omp_axpy_implicit"
+    scripts/host_omp/run_rtems_omp_samples.sh --compiler clang   # RTEMS built by clang, 19 samples
+    scripts/host_omp/run_rtems_omp_samples.sh                    # RTEMS built by GCC, 8 samples
+    scripts/host_omp/run_rtems_omp_samples.sh --compiler clang ompc_axpy axpy   # some of them
 
 Without `test=` every test of the SDK is built: this fails if the Spatz LLVM
 (`llvm/install`) is missing, because some `tests/magia/mgc` tests need it even with
 `spatz=0`.
 
+The samples are of two kinds, on the same MAGIA ELFs:
+
+- `<name>` (8): the host calls the offload plugin directly (`__tgt_rtl_*`);
+- `ompc_<name>` (11, only with `--compiler clang`): the offload is compiled by clang
+  from the `#pragma omp` of the magia-sdk `kernels_*.c`. RTEMS compiles those files
+  from this checkout, and the kernel names depend on the file (device and inode):
+  after a checkout that rewrites them, build the MAGIA tests again.
+
 The MAGIA ELFs are taken from `build` (`-b` for another build dir), logs go to
 `$GVSOC/simout/rtems-omp` (`-o`). `--memfd-suffix "$USER"` avoids clashes on
-`/tmp/magia_uma` between users of the same machine. The option `--compiler clang`
-and the `ompc_*` samples need the LLVM 23 branches, not this one.
+`/tmp/magia_uma` between users of the same machine.
+
+For the HERO (LLVM 15) kernels use the branch `fs/omp-offload` with
+cpu-benchmarks-collection on `rr/rtems_ubsan`.
