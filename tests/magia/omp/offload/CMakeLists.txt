@@ -14,7 +14,7 @@
 #
 #   make build tiles=1 spatz=0 test=test_omp_offload
 #   cd cpu-benchmarks-collection && make rtems MAGIA_ELF=<build>/bin/test_omp_offload
-#   launch_qemu_cheshire_gvsoc_magia_with_elf_loader.py --bios .../test_omp_offload.exe
+#   scripts/host_omp/launch_qemu_cheshire_gvsoc_magia_with_elf_loader.py --bios .../test_omp_offload.exe
 
 set(TEST_NAME test_omp_offload)
 

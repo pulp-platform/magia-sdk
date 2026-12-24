@@ -1,0 +1,13 @@
+# UBSan suppressions for GVSoC (UBSAN_OPTIONS=suppressions=<this file>), used by
+# launch_qemu_cheshire_gvsoc_magia_with_elf_loader.py and run_sanitizers_gvsoc_standalone.sh.
+#
+# vptr false positives on the wire ports. Each model .so is loaded with
+# dlopen(RTLD_LOCAL) and exports only gv_new (version script,
+# engine/cmake/vp_model.cmake), so it has its own local copy of the typeinfo of
+# vp::WireSlave<T> / vp::WireMaster<T>. UBSan compares typeinfos by address, so a
+# port made in one model and cast in another looks like a different type
+# ("downcast of address ... which does not point to an object of type
+# 'WireSlave'; note: object is of type 'vp::WireSlave<unsigned int>'").
+# The casts in engine/include/vp/itf/implem/wire.hpp are correct.
+vptr_check:WireSlave
+vptr_check:WireMaster
