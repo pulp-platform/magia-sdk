@@ -63,6 +63,7 @@ set(CV32_COMPILE_FLAGS
     ${CV32_MABI}
     "-D__riscv__"
     "-O2"
+    "-fno-delete-null-pointer-checks"
     "-flto"
     "-ffat-lto-objects"
     "-g"
@@ -155,6 +156,7 @@ set(SPATZ_COMPILE_FLAGS
     "-fdata-sections"
     "-fPIC"
     "-fno-builtin"
+    "-fno-delete-null-pointer-checks"
     "-mcmodel=medany"
     "-fno-vectorize"
     "-mno-implicit-float"

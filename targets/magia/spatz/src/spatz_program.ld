@@ -15,13 +15,13 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * Memory Layout (when embedded in CV32 instrram):
- *   0xCC000000: CV32 .text
- *   0xCC000000 + CV32_size: .spatz_binary (Spatz code inline)
+ *   0x8C000000: CV32 .text
+ *   0x8C000000 + CV32_size: .spatz_binary (Spatz code inline)
  *
- * Stack: Spatz uses remaining 16KB after CV32 and PULP (0x0001C000-0x00020000)
- *   - CV32 uses: 0x00010000-0x00014000 (16KB)
- *   - Pulp uses: 0x00014000-0x0001C000 (32KB)
- *   - Spatz uses: 0x0001C000-0x00020000 (16KB)
+ * Stack: Spatz uses remaining 16KB after CV32 and PULP (0x000FC000-0x00100000)
+ *   - Pulp uses: 0x000F7400-0x000FB400 (16KB, 8 harts x 2KB, from pulp_crt0.S)
+ *   - CV32 uses: 0x000FB400-0x000FC000 (3KB, stack and .tile_bss, from CV32 link.ld)
+ *   - Spatz uses: 0x000FC000-0x00100000 (16KB)
  */
 
 OUTPUT_ARCH(riscv)
@@ -32,10 +32,10 @@ MEMORY
     prog (rwxa)  : ORIGIN = 0x00000000, LENGTH = 0x10000  /* 64KB max - relative addressing */
 }
 
-/* Stack configuration - Spatz uses remaining 16KB after CV32 */
-/* CV32 uses: 0x00010000-0x00018000 (48KB, from CV32 link.ld) */
-/* Spatz uses: 0x0001C000-0x00020000 (16KB) */
-_stack_start = 0x0001FFF8;  /* Top of Spatz stack (grows downward) */
+/* Stack configuration - Spatz uses remaining 16KB after CV32 and Pulp */
+/* CV32 and Pulp use: 0x000F0000-0x000FC000 (48KB, the stack region of CV32 link.ld) */
+/* Spatz uses: 0x000FC000-0x00100000 (16KB) */
+_stack_start = 0x000FFFF8;  /* Top of Spatz stack (grows downward) */
 
 SECTIONS
 {

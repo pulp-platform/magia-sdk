@@ -20,9 +20,9 @@
 // Usage: s19tomem <input.s19> [instr_out.txt] [data_out.txt]
 //
 // Memory layout (must match sw/kernel/link.ld):
-//   Instructions start at 0xcc00_0000
-//   Data         starts at 0xcc01_0000
-//   Stack        starts at 0x0001_0000 (reserved, never populated from S19)
+//   Instructions start at 0x8c00_0000
+//   Data         starts at 0x8c01_0000
+//   Stack        starts at 0x000F_0000 (reserved, never populated from S19)
 //
 // Bytes outside the two fixed images (e.g. a .data larger than DATA_SIZE, or
 // .l2ext) are appended to the data file as sparse "@<address>" runs: both
@@ -34,7 +34,7 @@ use std::fs;
 use std::io::{self, Write, BufWriter};
 use std::process;
 
-const MEM_START: u32 = 0xcc00_0000;
+const MEM_START: u32 = 0x8c00_0000;
 const INSTR_SIZE: u32 = 0x8000;
 const INSTR_END: u32 = MEM_START + INSTR_SIZE;
 const DATA_BASE: u32 = MEM_START + 0x10000;

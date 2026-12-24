@@ -44,6 +44,24 @@
 #define BITS_BYTE                   (8)    ///< Bits per byte.
 /** @} */
 
+/**
+ * @name MAGIA v4 address map
+ *
+ * Local region, 0x0000_0000 - 0x001F_FFFF: the same addresses in every tile, reachable only from
+ * inside the tile.
+ *   - 0x0000_0000 - 0x000E_FFFF: alias of the L1 of the tile (960 KiB)
+ *   - 0x000F_0000 - 0x000F_FFFF: private stack (64 KiB)
+ *   - 0x0018_0000 - 0x001A_4FFF: private peripherals (below)
+ *   - 0x001C_0000 - 0x001C_00FF: Spatz boot ROM
+ *
+ * Mesh window of tile t, T = MESH_BASE + t * L1_TILE_OFFSET (2 MiB), from every tile:
+ *   - T + 0x00_0000 - 0x0E_FFFF: L1
+ *   - T + 0x11_0000 - 0x11_00FF: mailbox
+ *   - T + 0x11_1000 - 0x11_1FFF: page of the narrow collectives
+ *
+ * L2: 0x8000_0000 - 0xFFFF_FFFF. Every other address is an error.
+ */
+
 /** @name iDMA per-direction register bases
  *  @{ */
 #define IDMA_BASE_AXI2OBI           (IDMA_BASE)         ///< iDMA AXI->OBI: direction=0, L2 to L1.
@@ -52,28 +70,29 @@
 
 /** @name Tile-local peripheral windows (inclusive base / end addresses)
  *  @{ */
-#define REDMULE_BASE                (0x00000100) ///< RedMulE register window base.
-#define REDMULE_END                 (0x000001FF) ///< RedMulE register window end.
-#define IDMA_BASE                   (0x00000200) ///< iDMA register window base (both directions).
-#define IDMA_END                    (0x000005FF) ///< iDMA register window end.
-#define FSYNC_BASE                  (0x00000600) ///< FractalSync register window base.
-#define FSYNC_END                   (0x000006FF) ///< FractalSync register window end.
-#define EU_BASE                     (0x00000700) ///< Event Unit register window base.
-#define EU_END                      (0x000016FF) ///< Event Unit register window end.
-#define SPATZ_CTRL_BASE             (0x00001700) ///< Spatz control register window base.
-#define SPATZ_CTRL_END              (0x0000173F) ///< Spatz control register window end.
-#define PULP_CTRL_BASE              (0x00001740) ///< PULP cluster control window base.
-#define PULP_CTRL_END               (0x000017FF) ///< PULP cluster control window end.
-#define COLLECTIVE_CTRL_BASE        (0x00001800) ///< FlooNoC collective control window base.
-#define COLLECTIVE_CTRL_END         (0x000018FF) ///< FlooNoC collective control window end.
-#define CLUSTER_EU_DIRECT_BASE      (0x00001900) ///< PULP cluster Event Unit (direct) base.
-#define CLUSTER_EU_DIRECT_END       (0x000028FF) ///< PULP cluster Event Unit (direct) end.
-#define CLUSTER_EU_BASE             (0x00002900) ///< PULP cluster Event Unit window base.
-#define CLUSTER_EU_END              (0x000038FF) ///< PULP cluster Event Unit window end.
+#define IDMA_BASE                   (0x00180000) ///< iDMA register window base (both directions).
+#define IDMA_END                    (0x001803FF) ///< iDMA register window end (both directions).
+#define HCI_CTRL_BASE               (0x00181000) ///< HCI arbiter control window base.
+#define HCI_CTRL_END                (0x0018103F) ///< HCI arbiter control window end.
+#define PULP_CTRL_BASE              (0x00190000) ///< PULP cluster control window base.
+#define PULP_CTRL_END               (0x0019007F) ///< PULP cluster control window end.
+#define SPATZ_CTRL_BASE             (0x00191000) ///< Spatz control register window base.
+#define SPATZ_CTRL_END              (0x001910FF) ///< Spatz control register window end.
+#define REDMULE_BASE                (0x00192000) ///< RedMulE register window base.
+#define REDMULE_END                 (0x001920FF) ///< RedMulE register window end.
+#define EU_BASE                     (0x001A0000) ///< Event Unit register window base.
+#define EU_END                      (0x001A0FFF) ///< Event Unit register window end.
+#define CLUSTER_EU_DIRECT_BASE      (0x001A1000) ///< PULP cluster Event Unit (direct) base.
+#define CLUSTER_EU_DIRECT_END       (0x001A1FFF) ///< PULP cluster Event Unit (direct) end.
+#define CLUSTER_EU_BASE             (0x001A2000) ///< PULP cluster Event Unit window base.
+#define CLUSTER_EU_END              (0x001A2FFF) ///< PULP cluster Event Unit window end.
+#define COLLECTIVE_CTRL_BASE        (0x001A3000) ///< FlooNoC collective control window base.
+#define COLLECTIVE_CTRL_END         (0x001A30FF) ///< FlooNoC collective control window end.
+#define FSYNC_BASE                  (0x001A4000) ///< FractalSync register window base.
+#define FSYNC_END                   (0x001A40FF) ///< FractalSync register window end.
+#define SPATZ_BOOTROM_BASE          (0x001C0000) ///< Spatz boot ROM base.
+#define SPATZ_BOOTROM_END           (0x001C00FF) ///< Spatz boot ROM end.
 /** @} */
-
-/** @brief Address offset added to a destination offset to issue a FlooNoC collective access. */
-#define COLLECTIVE_ADDR_OFFSET      (0xB0000000)
 
 // PULP hart ID helpers
 /**
@@ -93,18 +112,30 @@
 #define GET_PULP_TILE_ID(mhartid)   (GET_PULP_GLOBAL_ID(mhartid) / NUM_PULP_CORES)
 /** @name Tile memory regions and special addresses
  *  @{ */
-#define RESERVED_START              (0x00003900) ///< Start of the reserved region (STR/SYNC).
-#define RESERVED_END                (0x0000FFFF) ///< End of the reserved region.
-#define STACK_START                 (0x00010000) ///< Start of the stack region.
-#define STACK_END                   (0x0001FFFF) ///< End of the stack region.
-#define L1_BASE                     (0x00020000) ///< Base of tile 0's L1 data region.
-/** @brief L1 data region extent: offset of its last byte from L1_BASE (size - 1). */
-#define L1_SIZE                     (0x000DFFFF)
-#define L1_TILE_OFFSET              (0x00100000) ///< Address stride between tiles' L1 regions.
-#define L2_BASE                     (0xCC000000) ///< Base address of L2 memory.
+#define L1_LOCAL_BASE               (0x00000000) ///< Local alias of the tile's own L1.
+#define STACK_START                 (0x000F0000) ///< Start of the stack region (local alias only).
+#define STACK_END                   (0x000FFFFF) ///< End of the stack region.
+#define MESH_BASE                   (0x20000000) ///< Mesh window of tile 0.
+#define L1_BASE                     (MESH_BASE)  ///< Base of tile 0's L1 data region.
+#define L1_TILE_OFFSET              (0x00200000) ///< Address stride between tiles' mesh windows.
+/** @brief Usable L1 extent, size - 1: it stops below NARROW_COLL_L1_OFFSET. */
+#define L1_SIZE                     (0x000EEFFF)
+#define MAILBOX_OFFSET              (0x00110000) ///< Mailbox offset in a mesh window.
+#define L2_BASE                     (0x8C000000) ///< Base of the software image in L2.
 #define TEST_END_ADDR               (0xCCFF0000) ///< Test-end (exit) address.
 #define PRINT_ADDR                  (0xFFFF0004) ///< Memory-mapped print port (one char/write).
-#define MHARTID_OFFSET              (0x00100000) ///< Hart-id address offset (= L1_TILE_OFFSET).
+/** @} */
+
+/**
+ * @name Narrow collectives
+ *
+ * A collective write to the page of a tile, T + NARROW_COLL_PAGE_OFFSET + off with off below
+ * NARROW_COLL_SIZE, lands in the L1 of every tile of the group at NARROW_COLL_L1_OFFSET + off.
+ * A plain write or a read of a page is an error: read the data in the L1.
+ *  @{ */
+#define NARROW_COLL_PAGE_OFFSET     (0x00111000) ///< Collective page offset in a mesh window.
+#define NARROW_COLL_L1_OFFSET       (0x000EF000) ///< Landing offset in the L1.
+#define NARROW_COLL_SIZE            (0x00001000) ///< Size of the page.
 /** @} */
 #include "tile_config.h"
 
@@ -126,15 +157,6 @@
 
 /** @brief Number of tiles (CV32 harts) in the mesh. */
 #define NUM_HARTS                         (MESH_X_TILES * MESH_Y_TILES)
-
-/** @name Reserved-region sub-areas
- *  @{ */
-#define STR_OFFSET                        (0x00000000) ///< STR area offset in reserved region.
-#define STR_BASE                          (RESERVED_START + STR_OFFSET) ///< STR area base.
-#define SYNC_OFFSET                       (0x0000F000) ///< SYNC area offset in reserved region.
-#define SYNC_BASE                         (RESERVED_START + SYNC_OFFSET) ///< SYNC area base.
-#define SYNC_EN                           (SYNC_BASE + 0x4)              ///< SYNC_BASE + 0x4.
-/** @} */
 
 /**
  * @brief X coordinate of a tile in the mesh, computed as `mhartid % MESH_Y_TILES`.

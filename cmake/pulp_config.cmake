@@ -48,6 +48,7 @@ set(PULP_COMPILE_FLAGS
     "-fdata-sections"
     "-mcmodel=medany"
     "-fno-jump-tables"
+    "-fno-delete-null-pointer-checks"
     "-msmall-data-limit=0"
     "-mno-relax"
     "-fno-builtin-printf"

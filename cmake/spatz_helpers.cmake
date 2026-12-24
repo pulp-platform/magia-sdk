@@ -72,6 +72,7 @@ function(add_spatz_task)
         OUTPUT ${TASK_CRT0_OBJ}
         COMMAND ${SPATZ_CLANG}
             ${SPATZ_ARCH_FLAGS}
+            -I${CMAKE_SOURCE_DIR}/targets/${TARGET_PLATFORM}/include
             -c -o ${TASK_CRT0_OBJ}
             ${SPATZ_CRT0_SRC}
         DEPENDS ${SPATZ_CRT0_SRC}

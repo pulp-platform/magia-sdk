@@ -54,6 +54,9 @@ endif()
 
 set(ABI ilp32)
 
+# Address 0 is the first word of the L1
+add_compile_options(-fno-delete-null-pointer-checks)
+
 if (COMPILER STREQUAL "GCC_PULP")
     set(ISA rv32imcxgap9)
 endif ()

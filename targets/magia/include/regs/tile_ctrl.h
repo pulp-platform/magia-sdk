@@ -360,7 +360,7 @@ typedef enum {
 // Collective Utility defines
 //=============================================================================
 
-#define MASK_OFFSET              20 ///< Bit position of the coordinate fields in collective masks.
+#define MASK_OFFSET              21 ///< Bit position of the coordinate fields in collective masks (log2(L1_TILE_OFFSET)).
 
 #define MULTICAST                1  ///< Collective op: multicast.
 #define LSBAND                   2  ///< Collective op: AND reduction (used for barriers).

@@ -26,8 +26,9 @@
  *
  * Narrow (single 32-bit word) multicast and AND-synchronization over a row, a column or the
  * whole mesh. Each operation programs the collective mask (ROW_MASK / COLUMN_MASK / MESH_MASK)
- * and opcode (MULTICAST / LSBAND) registers, then stores the word to
- * COLLECTIVE_ADDR_OFFSET + addr_offset. The register and mask macros come from
+ * and opcode (MULTICAST / LSBAND) registers, then stores the word to the collective page of a
+ * tile. Every tile of the group finds it in its own L1, at
+ * get_l1_base(own tile) + NARROW_COLL_L1_OFFSET + off. The page is never read. The register and mask macros come from
  * addr_map/tile_addr_map.h and regs/tile_ctrl.h, which this header does not include itself
  * (include tile.h).
  */
@@ -63,39 +64,42 @@ static inline void floo_set_collective_op(uint32_t collective_op)
  * @brief Broadcast word on a single row (ROW_MASK, MULTICAST).
  *
  * @param[in] collective_word 32-bit word broadcasted to all the tiles in the comm_group
- * @param[in] addr_offset     Destination address offset (added to COLLECTIVE_ADDR_OFFSET)
+ * @param[in] tile            Tile whose page is written, a member of the group
+ * @param[in] off             Offset in the page, below NARROW_COLL_SIZE
  */
-static inline void floo_narrow_mcast_row(uint32_t collective_word, uint32_t addr_offset)
+static inline void floo_narrow_mcast_row(uint32_t collective_word, uint32_t tile, uint32_t off)
 {
     floo_set_collective_mask(ROW_MASK);
     floo_set_collective_op(MULTICAST);
-    mmio32(COLLECTIVE_ADDR_OFFSET + addr_offset) = collective_word;
+    mmio32(get_l1_base(tile) + NARROW_COLL_PAGE_OFFSET + off) = collective_word;
 }
 
 /**
  * @brief Broadcast word on a single column (COLUMN_MASK, MULTICAST).
  *
  * @param[in] collective_word 32-bit word broadcasted to all the tiles in the comm_group
- * @param[in] addr_offset     Destination address offset (added to COLLECTIVE_ADDR_OFFSET)
+ * @param[in] tile            Tile whose page is written, a member of the group
+ * @param[in] off             Offset in the page, below NARROW_COLL_SIZE
  */
-static inline void floo_narrow_mcast_column(uint32_t collective_word, uint32_t addr_offset)
+static inline void floo_narrow_mcast_column(uint32_t collective_word, uint32_t tile, uint32_t off)
 {
     floo_set_collective_mask(COLUMN_MASK);
     floo_set_collective_op(MULTICAST);
-    mmio32(COLLECTIVE_ADDR_OFFSET + addr_offset) = collective_word;
+    mmio32(get_l1_base(tile) + NARROW_COLL_PAGE_OFFSET + off) = collective_word;
 }
 
 /**
  * @brief Broadcast word on the entire mesh (MESH_MASK, MULTICAST).
  *
  * @param[in] collective_word 32-bit word broadcasted to all the tiles in the comm_group
- * @param[in] addr_offset     Destination address offset (added to COLLECTIVE_ADDR_OFFSET)
+ * @param[in] tile            Tile whose page is written, a member of the group
+ * @param[in] off             Offset in the page, below NARROW_COLL_SIZE
  */
-static inline void floo_narrow_mcast_mesh(uint32_t collective_word, uint32_t addr_offset)
+static inline void floo_narrow_mcast_mesh(uint32_t collective_word, uint32_t tile, uint32_t off)
 {
     floo_set_collective_mask(MESH_MASK);
     floo_set_collective_op(MULTICAST);
-    mmio32(COLLECTIVE_ADDR_OFFSET + addr_offset) = collective_word;
+    mmio32(get_l1_base(tile) + NARROW_COLL_PAGE_OFFSET + off) = collective_word;
 }
 
 /**
@@ -104,13 +108,14 @@ static inline void floo_narrow_mcast_mesh(uint32_t collective_word, uint32_t add
  * Followed by a compiler memory barrier.
  *
  * @param[in] collective_word Tile-local word participating in the collective AND operation
- * @param[in] addr_offset     Destination address offset (added to COLLECTIVE_ADDR_OFFSET)
+ * @param[in] tile            Destination tile, the result lands in its L1
+ * @param[in] off             Offset in the page, below NARROW_COLL_SIZE
  */
-static inline void floo_narrow_sync_row(uint32_t collective_word, uint32_t addr_offset)
+static inline void floo_narrow_sync_row(uint32_t collective_word, uint32_t tile, uint32_t off)
 {
     floo_set_collective_mask(ROW_MASK);
     floo_set_collective_op(LSBAND);
-    mmio32(COLLECTIVE_ADDR_OFFSET + addr_offset) = collective_word;
+    mmio32(get_l1_base(tile) + NARROW_COLL_PAGE_OFFSET + off) = collective_word;
     // Compiler barrier
     asm volatile("" ::: "memory");
 }
@@ -121,13 +126,14 @@ static inline void floo_narrow_sync_row(uint32_t collective_word, uint32_t addr_
  * Followed by a compiler memory barrier.
  *
  * @param[in] collective_word Tile-local word participating in the collective AND operation
- * @param[in] addr_offset     Destination address offset (added to COLLECTIVE_ADDR_OFFSET)
+ * @param[in] tile            Destination tile, the result lands in its L1
+ * @param[in] off             Offset in the page, below NARROW_COLL_SIZE
  */
-static inline void floo_narrow_sync_column(uint32_t collective_word, uint32_t addr_offset)
+static inline void floo_narrow_sync_column(uint32_t collective_word, uint32_t tile, uint32_t off)
 {
     floo_set_collective_mask(COLUMN_MASK);
     floo_set_collective_op(LSBAND);
-    mmio32(COLLECTIVE_ADDR_OFFSET + addr_offset) = collective_word;
+    mmio32(get_l1_base(tile) + NARROW_COLL_PAGE_OFFSET + off) = collective_word;
     // Compiler barrier
     asm volatile("" ::: "memory");
 }
@@ -138,13 +144,14 @@ static inline void floo_narrow_sync_column(uint32_t collective_word, uint32_t ad
  * Followed by a compiler memory barrier.
  *
  * @param[in] collective_word Tile-local word participating in the collective AND operation
- * @param[in] addr_offset     Destination address offset (added to COLLECTIVE_ADDR_OFFSET)
+ * @param[in] tile            Destination tile, the result lands in its L1
+ * @param[in] off             Offset in the page, below NARROW_COLL_SIZE
  */
-static inline void floo_narrow_sync_mesh(uint32_t collective_word, uint32_t addr_offset)
+static inline void floo_narrow_sync_mesh(uint32_t collective_word, uint32_t tile, uint32_t off)
 {
     floo_set_collective_mask(MESH_MASK);
     floo_set_collective_op(LSBAND);
-    mmio32(COLLECTIVE_ADDR_OFFSET + addr_offset) = collective_word;
+    mmio32(get_l1_base(tile) + NARROW_COLL_PAGE_OFFSET + off) = collective_word;
     // Compiler barrier
     asm volatile("" ::: "memory");
 }

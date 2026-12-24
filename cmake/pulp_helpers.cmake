@@ -69,6 +69,7 @@ function(add_pulp_task)
             ${PULP_ARCH_FLAGS}
             -DPULP_CORE_COUNT=${PULP_CORE_COUNT}
             -DPULP_CLUSTER=${PULP_CLUSTER}
+            -I${CMAKE_SOURCE_DIR}/targets/${TARGET_PLATFORM}/include
             -c -o ${TASK_CRT0_OBJ}
             ${PULP_CRT0_SRC}
         DEPENDS ${PULP_CRT0_SRC}

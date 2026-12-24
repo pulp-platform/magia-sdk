@@ -12,7 +12,7 @@
 # generators in step.
 #
 # Output: one flat blob, X followed by W, to be DMAed as a single transfer to
-# L2 offset NN_X_ADDR - 0xC0000000. The 64-byte nn_hdr_t is NOT part of it: the
+# L2 offset NN_X_ADDR - 0x80000000. The 64-byte nn_hdr_t is NOT part of it: the
 # host rewrites the header itself every iteration because iter_id changes.
 #
 # Usage:
@@ -62,7 +62,7 @@ def main():
 
     print("wrote %s (%d bytes = X %d KiB + W %d KiB)"
           % (args.out, blob.nbytes, x.nbytes // 1024, w.nbytes // 1024))
-    print("  DMA it to L2 offset (NN_X_ADDR - 0xC0000000) = 0x%08x" % 0x08001000)
+    print("  DMA it to L2 offset (NN_X_ADDR - 0x80000000) = 0x%08x" % 0x08001000)
 
     if args.bias:
         # Y is an in/out buffer: the leftmost mesh column reads it as the GEMM
@@ -73,7 +73,7 @@ def main():
         with open(path, "wb") as fh:
             fh.write(yb.reshape(-1).view(np.uint16).tobytes())
         print("wrote %s (%d bytes)" % (path, yb.nbytes))
-        print("  DMA it to L2 offset (NN_Y_ADDR - 0xC0000000) = 0x%08x" % 0x08101000)
+        print("  DMA it to L2 offset (NN_Y_ADDR - 0x80000000) = 0x%08x" % 0x08101000)
 
     return 0
 

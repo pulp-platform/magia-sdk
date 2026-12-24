@@ -41,7 +41,7 @@
  * PULP_CLK_EN / PULP_NB_CORES_TO_WAIT, and places DONE / TASKBIN / DATA / START / READY at
  * different offsets). The macros agree with targets/magia/pulp/src/pulp_crt0.S.
  *
- * ClusterRegs PULP offsets from PULP_CTRL_BASE (0x1740)
+ * ClusterRegs PULP offsets from PULP_CTRL_BASE (0x190000)
  *   0x00: PULP_CLK_EN           — broadcast enable: write 1 starts ALL cores, 0 stops all
  *   0x04: PULP_BINARY           — binary entry point address
  *   0x08: PULP_NB_CORES_TO_WAIT — number of PULP cores participating in this task run
