@@ -44,9 +44,14 @@ From the top of magia-sdk, with the HERO (LLVM 15) and CV32 toolchains (see
 `omp/hero_magia.cmake`):
 
     export HERO_INSTALL=<HERO install dir> CV32_LLVM_INSTALL=<CV32 LLVM install dir>
-    make build tiles=4 spatz=0
+    make build tiles=4 spatz=0 test="test_omp_offload test_omp_axpy test_omp_axpy_dma \
+        test_omp_matvec test_omp_gesummv test_omp_gesummv_dma test_omp_mathf"
     scripts/host_omp/run_rtems_omp_samples.sh               # all the samples
     scripts/host_omp/run_rtems_omp_samples.sh axpy matvec   # some of them
+
+Without `test=` every test of the SDK is built: this fails if the Spatz LLVM
+(`llvm/install`) is missing, because some `tests/magia/mgc` tests need it even with
+`spatz=0`.
 
 The MAGIA ELFs are taken from `build` (`-b` for another build dir), logs go to
 `$GVSOC/simout/rtems-omp` (`-o`). `--memfd-suffix "$USER"` avoids clashes on
