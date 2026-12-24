@@ -1,0 +1,44 @@
+# Valgrind suppressions for QEMU (qemu-system-riscv64 -M cheshire), applied
+# automatically by launch_qemu_cheshire_gvsoc_magia_with_elf_loader.py to QEMU
+# when it runs under Valgrind (--valgrind qemu|both). Only Helgrind:Race entries:
+# no effect with memcheck.
+#
+# Helgrind does not model QEMU's RCU (util/rcu.c, include/qemu/rcu.h): readers
+# and the RCU thread synchronize with C11 atomics and memory barriers on
+# rcu_gp_ctr / rcu_reader.ctr / waiting, not with pthread primitives, so every
+# grace period shows up as a "possible data race". Known false positives.
+
+{
+   qemu-rcu-read-lock
+   Helgrind:Race
+   ...
+   fun:rcu_read_lock
+}
+{
+   qemu-rcu-read-unlock
+   Helgrind:Race
+   ...
+   fun:rcu_read_unlock
+}
+{
+   qemu-rcu-synchronize
+   Helgrind:Race
+   ...
+   fun:synchronize_rcu
+}
+{
+   qemu-rcu-wait-for-readers
+   Helgrind:Race
+   ...
+   fun:wait_for_readers
+}
+
+# Vcpu kick at VM stop/shutdown (accel/tcg/cpu-exec.c): the icount_decr /
+# exit_request flags are written with qatomic_set() and polled by the vcpu
+# thread. Atomic by design, not a race.
+{
+   qemu-tcg-kick-vcpu
+   Helgrind:Race
+   ...
+   fun:tcg_kick_vcpu_thread
+}
