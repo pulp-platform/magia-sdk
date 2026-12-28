@@ -12,16 +12,17 @@ built for magia_v4 (magia-sdk). GVSoC runs the target with uma=true
 
 GVSoC: NOT the one of magia-sdk (make gvsoc_init gvsoc, commits pinned in
 scripts/deps.env), which has no UMA support yet: a GVSoC with the gvsoc-pulp
-branch UMA_BRANCH is needed. The launcher checks it before starting (see
+branch UMA_BRANCH is needed, and a QEMU with the ram-base option (QEMU_BRANCH). The launcher checks it before starting (see
 check_gvsoc_uma, --check-gvsoc). Default paths, changed with the environment:
   GVSOC=<dir>     GVSoC checkout (default ~/gvsoc): install/bin/gvrun, simout/
   QEMU_DIR=<dir>  QEMU checkout (default ~/qemu): build/qemu-system-riscv64
 
 The launcher OWNS the shared memory, two memfds, at the fixed paths opened by
 GVSoC (MagiaArch.UMA_MEMFD_PATH, MagiaArch.UMA_CSR_MEMFD_PATH):
-  - RAM + L2 (/tmp/magia_uma, 0x5FFFF000 bytes): QEMU RAM from 0xA0000000 to
-    0xFFFFEFFF; GVSoC maps the MAGIA L2 (0xC0000000 - 0xFFFFEFFF, default
-    l2_size 0x3FFFF000) from offset 0x20000000.
+  - RAM + L2 (/tmp/magia_uma, 0x7FFFF000 bytes): QEMU RAM from 0x80000000
+    (-M cheshire,ram-base=...) to 0xFFFFEFFF. The RAM of RTEMS is
+    0x80000000 - 0x8BEFFFFF, GVSoC maps the MAGIA L2 (0x8C000000 - 0xFFFFEFFF,
+    default l2_size 0x73FFF000) from offset 0x0C000000.
   - CSR (/tmp/magia_csr, one page): the host page 0xFFFFF000 (last 4 KiB of the
     32-bit space) holding the fetch enable (+0x0) and entry (+0x8) words. GVSoC
     reads them from it, QEMU maps it as a whole page with
@@ -35,7 +36,7 @@ use that FDT (embedded DTB).
      (--memfd-suffix S: /tmp/magia_uma_S, /tmp/magia_csr_S, passed to GVSoC
      with --attr magia_v4/uma_memfd, magia_v4/uma_csr_memfd)
   3. start GVSoC (magia_v4) and wait until it has both memfds mapped
-  4. start QEMU (-M cheshire,htif=on,load-fdt=off) on the same memfds
+  4. start QEMU (-M cheshire,htif=on,load-fdt=off,ram-base=0x80000000) on the same memfds
   5. when QEMU exits (or --timeout expires), stop GVSoC and clean up
 
 Example:
@@ -89,21 +90,23 @@ QEMU_VALGRIND_SUPP = os.path.join(os.path.dirname(os.path.realpath(__file__)), "
 
 BACKEND_ID = "uma_ram"
 CSR_BACKEND_ID = "uma_csr"
-# Host address of offset 0 of the RAM memfd (QEMU cheshire DRAM base,
-# MagiaArch.UMA_HOST_ADDR_START)
-HOST_RAM_BASE = 0xA000_0000
+# Host address of offset 0 of the RAM memfd (ram-base of the QEMU cheshire
+# machine, MagiaArch.UMA_HOST_ADDR_START)
+HOST_RAM_BASE = 0x8000_0000
 # Host page held by the CSR memfd (MagiaArch.CSR_PAGE_ADDR, CHESHIRE_CSR_PAGE_ADDR)
 CSR_PAGE_ADDR = 0xFFFF_F000
 CSR_PAGE_SIZE = 0x1000
-# RAM memfd = QEMU RAM, up to the CSR page: 0x5FFF_F000 bytes. GVSoC maps from it
-# the L2 with the default l2_size (MagiaArch.L2_SIZE, up to 0xFFFF_EFFF).
+# RAM memfd = QEMU RAM, up to the CSR page: 0x7FFF_F000 bytes. GVSoC maps from it
+# the L2 with the default l2_size (MagiaArch.UMA_L2_SIZE, up to 0xFFFF_EFFF).
 RAM_SIZE = CSR_PAGE_ADDR - HOST_RAM_BASE
 # memfd names: the symlinks /tmp/<name> are the paths opened by GVSoC
 # (MagiaArch.UMA_MEMFD_PATH, MagiaArch.UMA_CSR_MEMFD_PATH)
 RAM_MEMFD_NAME = "magia_uma"
 CSR_MEMFD_NAME = "magia_csr"
 # load-fdt=off: no device tree copied to the end of the RAM (i.e. in the L2)
-MACHINE = "cheshire,htif=on,load-fdt=off"
+# ram-base: only in the QEMU branch QEMU_BRANCH
+MACHINE = f"cheshire,htif=on,load-fdt=off,ram-base={HOST_RAM_BASE:#x}"
+QEMU_BRANCH = "rr/cheshire_ram_base"
 
 # Checkouts of the simulators, from the environment
 GVSOC_DIR = os.path.abspath(os.path.expanduser(os.environ.get("GVSOC") or "~/gvsoc"))
@@ -111,7 +114,7 @@ QEMU_DIR = os.path.abspath(os.path.expanduser(os.environ.get("QEMU_DIR") or "~/q
 # gvsoc-pulp branch with the UMA support of magia_v4, not in the GVSoC pinned by
 # magia-sdk (scripts/deps.env)
 UMA_REPO = "https://github.com/FondazioneChipsIT/gvsoc-pulp"
-UMA_BRANCH = "rr/uma_bridge_with_separated_csr_memfd_end_of_memmap_magia_v4"
+UMA_BRANCH = "lz/magia-v4-memrework"
 
 GVRUN = os.path.join(GVSOC_DIR, "install/bin/gvrun")
 # uma=true: L2 shared with QEMU through the memfds and tiles started by RTEMS
@@ -158,7 +161,8 @@ def check_gvsoc_uma(gvrun: str) -> str:
     A GVSoC without UMA support does not refuse the uma=true target: it ignores
     the parameter and runs standalone, never mapping the memfds. So the installed
     magia_v4 generator is checked before starting: with UMA it has the uma_memfd
-    attribute."""
+    attribute, and with the memory map used here UMA_L2_ADDR_START (an older one
+    has the L2 from 0xC0000000)."""
     gvrun = os.path.realpath(os.path.expanduser(gvrun))
     if not os.path.isfile(gvrun):
         return (f"GVSoC not found: {gvrun}\n"
@@ -167,9 +171,13 @@ def check_gvsoc_uma(gvrun: str) -> str:
     arch = os.path.join(install, "generators/pulp/chips/magia_v4/arch.py")
     try:
         with open(arch) as f:
-            if "uma_memfd" in f.read():
-                return ""
-        why = "its magia_v4 has no UMA support (L2 shared with QEMU)"
+            text = f.read()
+        if "uma_memfd" not in text:
+            why = "its magia_v4 has no UMA support (L2 shared with QEMU)"
+        elif "UMA_L2_ADDR_START" not in text:
+            why = "its magia_v4 has the old memory map (L2 from 0xC0000000)"
+        else:
+            return ""
     except OSError:
         why = f"it has no magia_v4 target ({arch} not found)"
     return (f"this GVSoC cannot be used: {install}\n"
@@ -567,7 +575,7 @@ def main() -> int:
 
     # 4. QEMU on the same memfds (same fd numbers in the child). No -m: the RAM
     # size is the backend size (-m would be rounded up to 8 KiB and no longer
-    # match the 0x5FFF_F000 bytes of the backend).
+    # match the 0x7FFF_F000 bytes of the backend).
     machine = f"{MACHINE},memory-backend={BACKEND_ID},csr-memdev={CSR_BACKEND_ID}"
     objects = ["-object", f"memory-backend-file,id={BACKEND_ID},size={RAM_SIZE},"
                           f"mem-path=/proc/self/fd/{fd},share=on",

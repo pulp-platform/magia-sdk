@@ -43,9 +43,12 @@ set_source_files_properties(${HOST_SRC} PROPERTIES COMPILE_OPTIONS "${HOST_SRC_O
 
 # picolibc after the SDK libraries, so that it only resolves what they leave
 # undefined (the math functions); gcc last for any helper picolibc may need.
-target_link_libraries(${TEST_NAME} PUBLIC omptarget runtime ${PICOLIBC_MATH_LIBC} gcc)
+target_link_libraries(${TEST_NAME} PUBLIC omptarget runtime ${PICOLIBC_MATH_LIBC})
+if(NOT COMPILER_NAME STREQUAL "LLVM") # compiler-rt is already linked by `runtime`
+  target_link_libraries(${TEST_NAME} PUBLIC gcc)
+endif()
 
 add_custom_command(
         TARGET ${TEST_NAME}
         POST_BUILD
-        COMMAND ${CMAKE_OBJDUMP} -dhS -Mmarch=${ISA} $<TARGET_FILE:${TEST_NAME}> > $<TARGET_FILE:${TEST_NAME}>.s)
+        COMMAND ${CMAKE_OBJDUMP} -dhS ${OBJDUMP_ARCH_FLAGS} $<TARGET_FILE:${TEST_NAME}> > $<TARGET_FILE:${TEST_NAME}>.s)

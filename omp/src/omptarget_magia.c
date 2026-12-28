@@ -13,7 +13,7 @@
 // Execution model: SPMD, as in HERO.
 //   - tile 0 serves the mailbox and publishes fn/args in L2 (HERO: core 0);
 //   - EVERY tile runs offloadFn(offloadArgs) on its own local stack
-//     (0x10000-0x1BFFF, per-tile alias), between two mesh-wide barriers
+//     (0xF0000-0xFBFFF, private to the tile), between two mesh-wide barriers
 //     (HERO: pulp_barrier()). No stack has to be shared between tiles;
 //   - "omp parallel" (kmp_magia.c) does not fork: each tile runs the microtask
 //     with its own thread id (= hartid).
