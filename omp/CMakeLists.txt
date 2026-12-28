@@ -34,7 +34,11 @@ target_include_directories(omptarget PUBLIC include)
 target_include_directories(omptarget PRIVATE $<TARGET_PROPERTY:hal,INTERFACE_INCLUDE_DIRECTORIES>)
 # mglib headers: mg_idma_wait() (static inline) for omp_magia_idma_wait() in kmp_magia.c
 target_include_directories(omptarget PRIVATE $<TARGET_PROPERTY:mglib,INTERFACE_INCLUDE_DIRECTORIES>)
-target_link_libraries(omptarget INTERFACE hal gcc)
+target_link_libraries(omptarget INTERFACE hal)
+# compiler=LLVM: the same helpers come from compiler-rt, linked by `runtime`
+if(NOT COMPILER_NAME STREQUAL "LLVM")
+  target_link_libraries(omptarget INTERFACE gcc)
+endif()
 
 if(OMP_SELF_TEST)
   target_compile_definitions(omptarget PRIVATE OFFLOAD_SELF_TEST)

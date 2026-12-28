@@ -136,13 +136,21 @@ set(OMP_LLVM23_HOST_TRIPLE "riscv64-unknown-elf" CACHE INTERNAL "")
 # (-print-sysroot), with <gcc prefix>/../<triple> as fallback, e.g.
 # ~/riscv-corev/bin/riscv64-unknown-elf-gcc -> ~/riscv-corev/riscv64-unknown-elf.
 # Override with -DOMP_LLVM23_SYSROOT=<dir containing include/stdio.h>.
+# compiler=LLVM: still the newlib headers of riscv64-unknown-elf-gcc, from PATH
+# (the SDK Makefile takes objdump and objcopy from there as well): the picolibc
+# headers of the SDK clang clash with the clang offload wrappers of stdio.h.
+set(_omp_gcc "${CMAKE_C_COMPILER}")
+if(COMPILER_NAME STREQUAL "LLVM")
+  find_program(OMP_NEWLIB_GCC riscv64-unknown-elf-gcc)
+  set(_omp_gcc "${OMP_NEWLIB_GCC}")
+endif()
 if(NOT DEFINED CACHE{OMP_LLVM23_SYSROOT})
-  execute_process(COMMAND ${CMAKE_C_COMPILER} -print-sysroot
+  execute_process(COMMAND ${_omp_gcc} -print-sysroot
                   OUTPUT_VARIABLE _omp_sysroot OUTPUT_STRIP_TRAILING_WHITESPACE
                   ERROR_QUIET RESULT_VARIABLE _omp_rc)
   if(NOT _omp_rc EQUAL 0 OR NOT EXISTS "${_omp_sysroot}/include/stdio.h")
-    get_filename_component(_omp_gcc_dir "${CMAKE_C_COMPILER}" DIRECTORY)
-    get_filename_component(_omp_gcc_name "${CMAKE_C_COMPILER}" NAME)
+    get_filename_component(_omp_gcc_dir "${_omp_gcc}" DIRECTORY)
+    get_filename_component(_omp_gcc_name "${_omp_gcc}" NAME)
     string(REGEX REPLACE "-gcc(-[0-9.]+)?$" "" _omp_gcc_prefix "${_omp_gcc_name}")
     get_filename_component(_omp_sysroot "${_omp_gcc_dir}/../${_omp_gcc_prefix}" ABSOLUTE)
   endif()

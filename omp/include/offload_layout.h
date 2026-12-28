@@ -14,12 +14,14 @@
 //   - the MBOX_* codes (hero-tools/sw/libhero/include/libhero/host/hero_api.h)
 //
 // MAGIA v4 memory map (gvsoc/pulp/pulp/chips/magia_v4/arch.py, magia_v4/link.ld):
-//   L2           0xC000_0000 - 0xFFFF_FFFF (L2_SIZE = 1 GB by default)
-//   code         0xCC00_0000 (instrram, 32 KB)    <- do not use
-//   data/.bss    0xCC01_0000 (dataram)            <- do not use
+//   L2           0x8000_0000 - 0xFFFF_FFFF (2 GB, GVSoC alone);
+//                0x8C00_0000 - 0xFFFF_EFFF with a host (GVSoC uma=true), whose
+//                own RAM is below: 0x8000_0000 - 0x8BEF_FFFF
+//   code         0x8C00_0000 (instrram, 32 KB)    <- do not use
+//   data/.bss    0x8C01_0000 (dataram)            <- do not use
 //   TEST_END     0xCCFF_0000                      <- do not use
 //   stdout       0xFFFF_0004                      <- do not use
-// The offload structures are therefore placed at the start of L2.
+// The offload structures are placed at 0xC000_0000, above the MAGIA image.
 // With UMA (QEMU + GVSoC) host and MAGIA see L2 at the same addresses.
 // TODO(RTEMS host): check that the whole 0xC000_0000 - 0xC100_0000 range is shared.
 

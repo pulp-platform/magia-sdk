@@ -37,8 +37,8 @@
 
 // Start of L2 in the MAGIA v4 memory map (omp/include/offload_layout.h): host
 // data (offload heap from OFL_HEAP_BASE) is above, tile memory (stacks, L1) far
-// below. L2_BASE of tile_addr_map.h is the code region (0xCC00_0000), not this.
-#define HP_L2_START 0xC0000000u
+// below. L2_BASE of tile_addr_map.h is the code region (0x8C00_0000), not this.
+#define HP_L2_START 0x80000000u
 
 // Upper half expected for L2 addresses; 0 = no tag (behaviour of the runtime)
 static volatile uint32_t hp_host_hi;
