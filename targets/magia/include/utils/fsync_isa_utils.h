@@ -20,6 +20,20 @@
  * MAGIA FractalSync ISA Utils
  */
 
+/**
+ * @file
+ * @brief Low-level FractalSync (FSync) ISA and memory-mapped helpers for MAGIA tiles.
+ *
+ * fsync() synchronizes the calling tile with a subset of tiles of the mesh through the
+ * FractalSync trees. With `FSYNC_MM == 0` it emits a custom RISC-V instruction (`.word`
+ * encoding, operands in t0/t1); otherwise it programs the memory-mapped FSync registers at
+ * ::FSYNC_BASE. With `STALLING == 1` it busy-waits on the FSync status register until the
+ * barrier completes; with `PROFILE_SNC == 1` it emits stnl_snc_s() / stnl_snc_f() profiling
+ * markers.
+ *
+ * The `_FS_*` macros are precomputed (ID, AGGREGATE) pairs used by the fsync32 driver.
+ */
+
 #ifndef FSYNC_ISA_UTILS_H
 #define FSYNC_ISA_UTILS_H
 
@@ -28,18 +42,27 @@
 #include "regs/tile_ctrl.h"
 #include "performance_utils.h"
 
+/** @name Precomputed fsync() ID / AGGREGATE values
+ *  @{ */
+/// AGGREGATE with log2(NUM_HARTS) low bits set (all levels), for a global barrier.
 #define _FS_GLOBAL_AGGR (0xFFFFFFFF >> (1 + __builtin_clz(NUM_HARTS)))
-#define _FS_GLOBAL_ID   (-1)
-#define _FS_HNBR_AGGR   (0x1)
-#define _FS_HNBR_ID     (0)
-#define _FS_VNBR_AGGR   (0x1)
-#define _FS_VNBR_ID     (1)
-#define _FS_HRING_AGGR  (0x1)
+#define _FS_GLOBAL_ID   (-1)  ///< ID value for a global barrier.
+#define _FS_HNBR_AGGR   (0x1) ///< AGGREGATE for the horizontal neighbour (special value 1).
+#define _FS_HNBR_ID     (0)   ///< ID for the horizontal neighbour (level 0, horizontal tree).
+#define _FS_VNBR_AGGR   (0x1) ///< AGGREGATE for the vertical neighbour (special value 1).
+#define _FS_VNBR_ID     (1)   ///< ID for the vertical neighbour (level 0, vertical tree).
+#define _FS_HRING_AGGR  (0x1) ///< AGGREGATE for the horizontal ring step (special value 1).
+/// ID for the horizontal ring step: horizontal neighbour NOT visible at level 0.
 #define _FS_HRING_ID    (2)
-#define _FS_VRING_AGGR  (0x1)
+#define _FS_VRING_AGGR  (0x1) ///< AGGREGATE for the vertical ring step (special value 1).
+/// ID for the vertical ring step: vertical neighbour NOT visible at level 0.
 #define _FS_VRING_ID    (3)
+/// AGGREGATE with the single bit (log2(NUM_HARTS) - 2) set (0 on a single tile), used by the
+/// ring barriers on the border rows/columns.
 #define _FS_RC_LVL      (NUM_HARTS == 1) ? (0) : (0x1 << (29 - __builtin_clz(NUM_HARTS)))
+/// Alternating-bit AGGREGATE (0x155 shifted down according to NUM_HARTS) for row/column barriers.
 #define _FS_RC_AGGR     (0x155 >> (__builtin_clz(NUM_HARTS) - 21))
+/** @} */
 
 /* synch instruction */
 // asm volatile(
@@ -48,7 +71,15 @@
 //             (0b010     << 12) | \     /* FUNC3 */
 //             (0x0       <<  7) | \     /* Reserved - 0x0 */
 //             (0b1011011 <<  0)   \n"); /* OPCODE */
-inline void fsync_legacy(volatile uint32_t level)
+/**
+ * @brief Legacy single-operand FractalSync instruction.
+ *
+ * Loads t0 = @p level and emits the custom synch instruction (opcode 0b1011011, FUNC3 0b010,
+ * rs1 = t0, all other fields 0). No status polling or profiling is performed.
+ *
+ * @param[in] level  Synchronization level operand passed in rs1.
+ */
+static inline void fsync_legacy(volatile uint32_t level)
 {
     asm volatile("addi t0, %0, 0" ::"r"(level));
     asm volatile(".word (0x0       << 20) | \
@@ -67,6 +98,14 @@ inline void fsync_legacy(volatile uint32_t level)
 //             (0x0       <<  7) | \     /* Reserved - 0x0 */
 //             (0b1011011 <<  0)   \n"); /* OPCODE */
 /**
+ * @brief Synchronize the current tile with a subset of tiles through the FractalSync trees.
+ *
+ * Implementation: with `FSYNC_MM == 0` it loads t1 = @p id and t0 = @p aggregate and emits the
+ * custom synch instruction (opcode 0b1011011, FUNC3 0b010, rs1 = t0, rs2 = t1); otherwise it
+ * writes @p aggregate to the AGGR register, @p id to the ID register and 1 to the CONTROL register
+ * of the memory-mapped FSync unit. With `STALLING == 1` it then busy-waits while the busy bit
+ * (FSYNC_STATUS_BUSY_MASK) of the FSync status register is set.
+ *
  * This ISA instruction is the bread and butter for synchronizing the current tile with an arbitrary
  * subset of other tiles in the MAGIA mesh. The functionality of this instruction is NOT easy to
  * understand or correctly utilize, it is heavily recomended to avoid directly using this
@@ -103,11 +142,12 @@ inline void fsync_legacy(volatile uint32_t level)
  *
  * Depending on the ID value, the current tile will synchronize with:
  *
- * ID == 0 : The tile at synchronization level 0 in the horizontal fsync tree
- * ID == 1 : The tile at synchronization level 0 in the vertical fsync tree
- * ID == 2 : The tile horizontally neighboring NOT visible at synch level 0 in the horizontal fsync
- * tree ID == 3 : The tile vertically neighboring NOT visible at synch level 0 in the vertical fsync
- * tree
+ * - ID == 0 : The tile at synchronization level 0 in the horizontal fsync tree
+ * - ID == 1 : The tile at synchronization level 0 in the vertical fsync tree
+ * - ID == 2 : The tile horizontally neighboring NOT visible at synch level 0 in the horizontal
+ *   fsync tree
+ * - ID == 3 : The tile vertically neighboring NOT visible at synch level 0 in the vertical fsync
+ *   tree
  *
  * If you have no fucking clue on what you just read means, then I'm sorry but you are not in the
  * right place. Try the MAGIA repository README file!
@@ -140,8 +180,13 @@ inline void fsync_legacy(volatile uint32_t level)
  * Maybe.
  *
  * Good luck!
+ *
+ * @param[in] id         Barrier ID: selects the tree (even = horizontal, odd = vertical) and the
+ *                       barrier used at each node (see above).
+ * @param[in] aggregate  Bit string of the tree levels to synchronize at (LSB = lowest level),
+ *                       or exactly 1 for the special neighbour modes selected by @p id.
  */
-inline void fsync(volatile uint32_t id, volatile uint32_t aggregate)
+static inline void fsync(volatile uint32_t id, volatile uint32_t aggregate)
 {
 #if FSYNC_MM == 0
     asm volatile("addi t1, %0, 0" ::"r"(id));

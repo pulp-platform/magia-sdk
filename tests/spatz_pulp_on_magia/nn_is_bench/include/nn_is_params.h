@@ -138,13 +138,13 @@ typedef char nn_ct_lag[(NN_PIPE_LAG < NN_ROUNDS) ? 1 : -1];
 /* ==========================================================================
  * L2 layout shared with the VFIO host
  *
- * Sits well below the linked image (text at 0xCC000000, data at 0xCC010000) so
+ * Sits well below the linked image (text at 0x8C000000, data at 0x8C010000) so
  * the host can DMA into it without touching the ELF. Offsets from the physical
- * L2 origin 0xC0000000 are what the BAR0 DMA engine wants as destination.
+ * L2 origin 0x80000000 are what the BAR0 DMA engine wants as destination.
  * ========================================================================== */
 
-#define NN_L2_ORIGIN    (0xC0000000u)
-#define NN_SHM_BASE     (0xC8000000u)
+#define NN_L2_ORIGIN    (0x80000000u)
+#define NN_SHM_BASE     (0x88000000u)
 #define NN_SHM_L2_OFF   (NN_SHM_BASE - NN_L2_ORIGIN) /* 0x08000000 */
 
 #define NN_HDR_ADDR     (NN_SHM_BASE + 0x00000000u) /* nn_hdr_t, 64 B         */

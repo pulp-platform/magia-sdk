@@ -20,6 +20,8 @@
  *          Francesco Conti, ETHZ & UNIBO
  */
 
+#include "addr_map/tile_addr_map.h"
+
   .section .text
   .global _start
 _start:
@@ -104,9 +106,9 @@ skip_bss_clear:
   bltu    t0, t1, 2b
 3:
 
-  /* Stack initialization: top of the CV32 stack band (0x14000), grows down.
+  /* Stack initialization: top of the CV32 stack band (link.ld), grows down.
    * Must use _stack_start (region top), NOT `stack` (region bottom + _min_stack),
-   * otherwise sp starts near the floor and underflows past 0x10000. */
+   * otherwise sp starts near the floor and underflows past STACK_START. */
   la   x2, _stack_start
 
 .section .text
@@ -141,7 +143,7 @@ magia_exit_code:
 exit:
  csrr    a0, mhartid
  andi    s0, s0, 0x7ff
- li      a1, 0xCCff0000
+ li      a1, TEST_END_ADDR
  li      a2, 0x800
  xor     s0, s0, a2
  add     a1, a1, a0
@@ -151,13 +153,13 @@ exit:
 # that a pending one (e.g. a completion pulse that no wait consumed) neither
 # makes it run past exit nor spin in the loop below
  csrw    mie, zero
-#if CV32E40P == 1
- li      a1, 0x00000700  # EU_CORE_MASK
+#if defined(CV32E40P) || defined(CV32E40PX) 
+ li      a1, EU_BASE     # EU_CORE_MASK
  sw      zero, 0(a1)
 exit_park:
  cv.elw	 zero, 0x38(a1)  # EU_CORE_EVENT_WAIT
  j       exit_park
-#elif CV32E40X == 1
+#elif defined(CV32E40X)
 exit_park:
  wfi
  j       exit_park

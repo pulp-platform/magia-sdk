@@ -11,8 +11,8 @@ TILE_ADDR_MAP = os.path.join('targets', 'magia', 'include', 'addr_map', 'tile_ad
 
 
 def l1_bytes():
-    """L1_SIZE + 1 of the tile address map: the bytes of L1 the tests may use (the stack and .tile_bss are below
-    L1_BASE), the same as mgcc's L1 fit check."""
+    """L1_SIZE + 1 of the tile address map: the bytes of L1 the tests may use (the stack and .tile_bss are
+    above it), the same as mgcc's L1 fit check."""
     sdk = os.environ.get('MAGIA_SDK', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', '..'))
     with open(os.path.join(sdk, TILE_ADDR_MAP)) as f:
         m = re.search(r'^\s*#define\s+L1_SIZE\s+\(?\s*(0x[0-9a-fA-F]+|\d+)\s*\)?', f.read(), re.M)

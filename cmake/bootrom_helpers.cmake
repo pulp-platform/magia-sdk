@@ -11,6 +11,7 @@ function(add_spatz_bootrom)
         COMMAND ${SPATZ_CLANG}
             ${SPATZ_COMPILE_FLAGS}
             ${SPATZ_CFLAGS_DEFINES}
+            -I${CMAKE_SOURCE_DIR}/targets/${TARGET_PLATFORM}/include
             ${SPATZ_LINK_FLAGS}
             -T${SPATZ_BOOTROM_LINK_SCRIPT}
             -o ${SPATZ_BOOTROM_ELF}

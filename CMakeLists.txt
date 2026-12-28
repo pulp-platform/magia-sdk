@@ -54,15 +54,8 @@ endif()
 
 set(ABI ilp32)
 
-if (CONTROL_CORE STREQUAL "CV32E40P")
-    set(ISA rv32imc_xcvalu_xcvbi_xcvbitmanip_xcvhwlp_xcvmac_xcvmem_xcvsimd_xcvelw_zfinx_zhinxmin)
-    set(CV32E40P 1)
-    set(CV32E40X 0)
-elseif (CONTROL_CORE STREQUAL "CV32E40X")
-    set(ISA rv32imac_zfinx_zhinxmin)
-    set(CV32E40P 0)
-    set(CV32E40X 1)
-endif ()
+# Address 0 is the first word of the L1
+add_compile_options(-fno-delete-null-pointer-checks)
 
 if (COMPILER STREQUAL "GCC_PULP")
     set(ISA rv32imcxgap9)
@@ -79,6 +72,29 @@ if(UBSAN)
 else()
     set(MAGIA_UBSAN_FLAGS "")
 endif()
+
+if (COMPILER STREQUAL "GCC_MULTILIB")
+if ((CONTROL_CORE STREQUAL "CV32E40P") OR (CONTROL_CORE STREQUAL "CV32E40PX"))
+    set(ISA rv32imac_xcvalu_xcvbi_xcvbitmanip_xcvhwlp_xcvmac_xcvmem_xcvsimd_xcvelw_zfinx_zhinxmin)
+elseif (CONTROL_CORE STREQUAL "CV32E40X")
+    set(ISA rv32imac_zfinx_zhinxmin)
+endif ()
+endif ()
+
+if (COMPILER STREQUAL "LLVM")
+    if ((CONTROL_CORE STREQUAL "CV32E40P") OR (CONTROL_CORE STREQUAL "CV32E40PX"))
+        set(ISA rv32imac_zicsr_zifencei_zfinx_zhinx_xcvalu_xcvbf_xcvbi_xcvbitmanip_xcvelw_xcvhwlp_xcvmac_xcvmem_xcvsimd_xcvhv_xcvbfv)
+    elseif (CONTROL_CORE STREQUAL "CV32E40X")
+        message(FATAL_ERROR "LLVM compiler is not currently supported for control core X")
+    endif ()
+endif ()
+
+if (COMPILER STREQUAL "LLVM")
+    set(OBJDUMP_ARCH_FLAGS "")
+else ()
+    set(OBJDUMP_ARCH_FLAGS "-Mmarch=${ISA}")
+endif ()
+
 
 message(STATUS "[MAGIA-SDK] ABI                     : ${ABI}")
 message(STATUS "[MAGIA-SDK] ISA                     : ${ISA}")

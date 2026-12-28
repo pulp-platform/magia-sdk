@@ -17,16 +17,32 @@
  * MAGIA GEMM Utils — fp16 conversion helpers
  */
 
+/**
+ * @file
+ * @brief FP16 bit-pattern conversion helpers (to fixed-point millis and to double) for GEMM tests.
+ *
+ * Both helpers work on raw IEEE 754 half-precision bit patterns with integer operations only, so
+ * they need no soft-float runtime support.
+ */
+
 #ifndef GEMM_UTILS_H
 #define GEMM_UTILS_H
 
 #include <stdint.h>
 
-/* Decode an fp16 bit pattern to a signed integer in millis (value × 1000).
+/**
+ * @brief Decode an fp16 bit pattern to a signed integer in millis (value × 1000).
+ *
  * Works directly on the bit string: sign(1)|exp(5)|mant(10).
- * Normal:    value = (1024+mant) × 2^(exp-25),  millis = (1024+mant)×1000 << or >> shift
- * Subnormal: value = mant × 2^(-24),             millis ≈ 0 for all representable values
- * Inf/NaN:   returns MAX to force an error */
+ * - Normal:    value = (1024+mant) × 2^(exp-25),  millis = (1024+mant)×1000 << or >> shift
+ *   (shift = exp - 25; the right shift truncates).
+ * - Subnormal: value = mant × 2^(-24), millis ≈ 0 for all representable values (computed as
+ *   (mant*1000) >> 24, which is 0; zero also falls here).
+ * - Inf/NaN:   returns MAX (±0x7FFFFFFF, with the input's sign) to force an error.
+ *
+ * @param[in] bits FP16 bit pattern.
+ * @return Value × 1000 as a signed integer.
+ */
 static inline int32_t fp16_to_millis(uint16_t bits)
 {
     int32_t sign = (bits & 0x8000) ? -1 : 1;
@@ -44,10 +60,17 @@ static inline int32_t fp16_to_millis(uint16_t bits)
     return sign * (shift >= 0 ? v << shift : v >> -shift);
 }
 
-/* Convert float16 (IEEE 754 half-precision, 5-bit exp, 10-bit mant) bits
- * directly to double64 via bit manipulation, bypassing all soft-float helpers
- * (__extendohfdf2, __extendsfdf2) absent from this toolchain's libgcc.
- * Subnormals are flushed to zero for display. Used for printing. */
+/**
+ * @brief Convert float16 bits directly to double64 via bit manipulation.
+ *
+ * Float16 is IEEE 754 half-precision (5-bit exp, 10-bit mant). The conversion bypasses all
+ * soft-float helpers (__extendohfdf2, __extendsfdf2) absent from this toolchain's libgcc.
+ * Subnormals are flushed to zero (keeping the sign) for display. Used for printing. The
+ * exponent is rebiased unconditionally, so Inf/NaN inputs (exp == 31) are not special-cased.
+ *
+ * @param[in] h FP16 bit pattern.
+ * @return The value as a double.
+ */
 static inline double fp16_to_f64(uint16_t h)
 {
     union {

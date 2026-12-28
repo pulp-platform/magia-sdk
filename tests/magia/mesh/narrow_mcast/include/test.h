@@ -9,7 +9,8 @@
 
 #include <stdint.h>
 
-#define MEM_OFFSET     (0x1000)
+// Offset in the page of the narrow collectives (below NARROW_COLL_SIZE)
+#define MEM_OFFSET     (0x0)
 #define BROADCAST_WORD (0x12345678)
 
 #define SOURCE_HART_ID (3)
