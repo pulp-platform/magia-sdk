@@ -15,7 +15,7 @@ set(CMAKE_C_COMPILER_WORKS 1)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE)
 
-set(CMAKE_EXE_LINKER_FLAGS_INIT "--specs=nosys.specs")
+#set(CMAKE_EXE_LINKER_FLAGS_INIT "--specs=nosys.specs")
 set(CMAKE_LINK_LIBRARY_USING_WHOLE_ARCHIVE
 "-Wl,--whole-archive <LIBRARY> -Wl,--no-whole-archive"
 )

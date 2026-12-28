@@ -14,9 +14,7 @@
  * limitations under the License.
  * SPDX-License-Identifier: Apache-2.0
  *
- * Linker script for PULP embedded binary in CV32 instrram (magia_v3).
- *
- * Aligned with magia-sdk targets/magia_v3/pulp/src/pulp_program.ld.
+ * Linker script for the PULP binary embedded in CV32 instrram.
  *
  * Memory layout when embedded:
  *   0xCC000000:               CV32 .text
@@ -27,9 +25,9 @@
  * ORIGIN=0x0 means all section addresses are relative to load address.
  *
  * Local stack allocation (tile address space, absolute, set by crt0.S and pulp_crt0.S):
- *   PULP  stack: 0x00017400 ? 0x0001B400 (16 KB, 8 harts × 2 KB each, hart 0 on top)
- *   CV32  stack: 0x0001B400 ? 0x0001C000 (3 KB)
- *   Spatz stack: 0x0001C000 ? 0x00020000 (16 KB)
+ *   PULP  stack: 0x00017400 - 0x0001B400 (16 KB, 8 harts x 2 KB each, hart 0 on top)
+ *   CV32  stack: 0x0001B400 - 0x0001C000 (3 KB)
+ *   Spatz stack: 0x0001C000 - 0x00020000 (16 KB)
  */
 
 OUTPUT_ARCH(riscv)

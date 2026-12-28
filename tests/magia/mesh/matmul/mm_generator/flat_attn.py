@@ -5,7 +5,7 @@
 # Francesco Conti <f.conti@unibo.it>
 #
 # Golden data for flat_attn_naive:
-#   python tests/magia/mesh/mm_generator/flat_attn.py --tiles 2 4 8 16 \
+#   python tests/magia/mesh/matmul/mm_generator/flat_attn.py --tiles 2 4 8 16 \
 #       --inc_dir tests/magia/mgc/flat_attn_naive/include
 
 # COMPUTE:

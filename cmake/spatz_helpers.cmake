@@ -9,6 +9,8 @@
 # )
 # Builds a Spatz task ELF/BIN/DUMP, generates <name>_task_bin.h and exports
 # per-test variables (<TEST_NAME>_SPATZ_HEADER, <TEST_NAME>_TASK_BIN, ...).
+# FIRST_TASK_NAME (default <TEST_NAME>_task) is linked as __first_task; spatz_crt0.S
+# does not use it, but it must name an existing function or the link fails.
 # HOT_TASKS are linked first, in order, right after crt0's trap handler, so that
 # tasks run back to back stay contiguous and do not alias in the Spatz I$.
 function(add_spatz_task)

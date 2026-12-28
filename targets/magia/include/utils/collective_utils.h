@@ -30,7 +30,7 @@
  * registers, then stores the word to COLLECTIVE_ADDR_OFFSET + addr_offset.
  *
  * The hardware cannot reduce over the whole mesh in one operation: reduce over the columns, then
- * over the row of the results (see tests/magia/mesh/narrow_reduce).
+ * over the row of the results (see tests/magia/mesh/noc/narrow_reduce).
  *
  * floo_narrow_barrier_row/column/mesh() turn the AND-synchronization into a barrier: the write
  * response of a synchronization store reaches each sender only once every tile of the group has

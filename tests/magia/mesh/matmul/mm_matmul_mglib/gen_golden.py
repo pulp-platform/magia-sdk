@@ -14,7 +14,7 @@ the results must match bit by bit. The sizes are not multiples of the RedMulE
 array (8 rows, 16 columns, 16-element X chunks), to exercise the leftovers.
 
 Usage:
-  python3 tests/magia/mesh/mm_matmul_mglib/gen_golden.py
+  python3 tests/magia/mesh/matmul/mm_matmul_mglib/gen_golden.py
 """
 
 import os

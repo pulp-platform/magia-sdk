@@ -66,7 +66,7 @@ _start:
   csrci   mstatus, 8
   csrw    mie, zero
 
-#if defined(__riscv_f) && defined(__cv32e40p__)
+#if defined(__riscv_f) && defined(__cv32e40px__)
   li      t0, 0x2000
   csrrs   zero, mstatus, t0
 #endif
@@ -85,7 +85,7 @@ _start:
 skip_bss_clear:
 #endif
 
-# clear the per-tile .tile_bss on every hart (per-tile aliased memory, so
+  # clear the per-tile .tile_bss on every hart (per-tile aliased memory at 0x10000, so
   # each control core must zero its own copy - unlike the shared-L2 .bss above)
   la      t0, _tile_bss_start
   la      t1, _tile_bss_end
@@ -96,9 +96,9 @@ skip_bss_clear:
   bltu    t0, t1, 2b
 3:
 
-  /* Stack initialization: top of the CV32 stack band (0x14000), grows down.
-   * Must use _stack_start (region top), NOT `stack` (region bottom + _min_stack),
-   * otherwise sp starts near the floor and underflows past 0x10000. */
+  /* Stack initialization: sp = _stack_start (0x1C000, top of the CV32/PULP stack region), grows
+   * down to the PULP stacks at 0x1B400 (pulp_crt0.S), so the CV32 stack is 3 KB.
+   * The Spatz stack is above, in [0x1C000, 0x20000) (spatz_crt0.S). */
   la   x2, _stack_start
 
 .section .text

@@ -100,6 +100,40 @@ static inline uint32_t cl_tile_id(void)
 }
 
 /**
+ * @brief First item of core @p core_id when @p total items are split over @p n_cores cores.
+ *
+ * Every core gets `total / n_cores` items, in core order; the last core also takes the remainder
+ * (see cl_chunk_size()).
+ *
+ * @param[in] total    Number of items to split.
+ * @param[in] n_cores  Number of cores sharing them (> 0).
+ * @param[in] core_id  Index of the core, 0 .. n_cores - 1 (e.g. cl_core_id()).
+ * @return `(total / n_cores) * core_id`.
+ */
+static inline uint32_t cl_chunk_offset(uint32_t total, uint32_t n_cores, uint32_t core_id)
+{
+    return (total / n_cores) * core_id;
+}
+
+/**
+ * @brief Number of items of core @p core_id when @p total items are split over @p n_cores cores.
+ *
+ * `total / n_cores` for every core but the last, which gets the rest:
+ * `total - (total / n_cores) * (n_cores - 1)`. With `total < n_cores` the last core gets all the
+ * items and the others none.
+ *
+ * @param[in] total    Number of items to split.
+ * @param[in] n_cores  Number of cores sharing them (> 0).
+ * @param[in] core_id  Index of the core, 0 .. n_cores - 1 (e.g. cl_core_id()).
+ * @return Items assigned to @p core_id, starting at cl_chunk_offset().
+ */
+static inline uint32_t cl_chunk_size(uint32_t total, uint32_t n_cores, uint32_t core_id)
+{
+    uint32_t base = total / n_cores;
+    return (core_id == n_cores - 1) ? (total - base * core_id) : base;
+}
+
+/**
  * @brief Enter a critical section by reading cluster hardware mutex 0 through evt_read32().
  */
 static inline void cl_eu_team_critical_enter(void)

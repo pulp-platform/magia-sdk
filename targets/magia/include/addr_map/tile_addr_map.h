@@ -63,7 +63,9 @@
 #define SPATZ_CTRL_BASE             (0x00001700) ///< Spatz control register window base.
 #define SPATZ_CTRL_END              (0x0000173F) ///< Spatz control register window end.
 #define PULP_CTRL_BASE              (0x00001740) ///< PULP cluster control window base.
-#define PULP_CTRL_END               (0x000017FF) ///< PULP cluster control window end.
+#define PULP_CTRL_END               (0x000017BF) ///< PULP cluster control window end.
+#define HCI_ARB_CTRL_BASE           (0x000017C0) ///< HCI arbiter control window base.
+#define HCI_ARB_CTRL_END            (0x000017FF) ///< HCI arbiter control window end.
 #define COLLECTIVE_CTRL_BASE        (0x00001800) ///< FlooNoC collective control window base.
 #define COLLECTIVE_CTRL_END         (0x000018FF) ///< FlooNoC collective control window end.
 #define CLUSTER_EU_DIRECT_BASE      (0x00001900) ///< PULP cluster Event Unit (direct) base.
@@ -208,7 +210,7 @@
 #define COLLECTIVE_OP_OFFSET              (COLLECTIVE_CTRL_BASE + 0x04)
 
 //=======================================================================
-// WIP: Software amo barriers (initialized in runtime atm...)
+// Software amo barriers (initialized in runtime atm...)
 //=======================================================================
 
 /** @name Software (AMO) barrier counters, see utils/barrier_utils.h
