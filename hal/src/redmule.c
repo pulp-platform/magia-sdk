@@ -5,6 +5,17 @@
 // Viviane Potocnik <vivianep@iis.ee.ethz.ch>
 // Alberto Dequino <alberto.dequino@unibo.it>
 
+/**
+ * @file
+ * @brief HAL weak stubs of the RedMulE API (currently all commented out).
+ *
+ * The weak default implementations below are commented out (they still use an older signature
+ * with a `redmule_controller_t *ctrl` argument), so this file defines no symbols. The HAL symbols
+ * declared in redmule.h are provided by the redmule16 driver (drivers/redmule16/src/redmule16.c)
+ * as GCC aliases of the `redmule16_*` functions, and `redmule_lib` is linked into `hal` on the
+ * `magia` target.
+ */
+
 #include <stdint.h>
 #include "redmule.h"
 
@@ -22,7 +33,7 @@
     return 1;
 }*/
 
-/**
+/*
  * This function prepares and execute an accelerated generic matrix multiplication.
  * (N x M * M x K) + (N x K) = (N x K)
  *

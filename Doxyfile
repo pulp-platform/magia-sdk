@@ -1,0 +1,103 @@
+# Doxygen configuration for the MAGIA SDK.
+#
+# Usage (from the repository root):
+#   doxygen Doxyfile
+# HTML output: docs/html/index.html
+#
+# Only the options that differ from Doxygen's defaults are listed here;
+# run `doxygen -x Doxyfile` (Doxygen >= 1.9) or `doxygen -g` to see the rest.
+
+#---------------------------------------------------------------------------
+# Project
+#---------------------------------------------------------------------------
+PROJECT_NAME           = "MAGIA SDK"
+PROJECT_BRIEF          = "Runtime, HAL, drivers and mglib for the MAGIA mesh accelerator"
+OUTPUT_DIRECTORY       = docs
+STRIP_FROM_PATH        = .
+STRIP_FROM_INC_PATH    = hal/include \
+                         drivers/eventunit32/include \
+                         drivers/fsync32/include \
+                         drivers/idma32/include \
+                         drivers/redmule16/include \
+                         mglib/include \
+                         targets/magia/include
+FULL_PATH_NAMES        = YES
+
+#---------------------------------------------------------------------------
+# Language / extraction
+#---------------------------------------------------------------------------
+OPTIMIZE_OUTPUT_FOR_C  = YES
+MARKDOWN_SUPPORT       = YES
+EXTRACT_ALL            = NO
+EXTRACT_STATIC         = YES
+EXTRACT_LOCAL_CLASSES  = YES
+HIDE_UNDOC_MEMBERS     = NO
+SORT_MEMBER_DOCS       = NO
+TYPEDEF_HIDES_STRUCT   = NO
+
+#---------------------------------------------------------------------------
+# Input
+#---------------------------------------------------------------------------
+INPUT                  = README.md \
+                         hal \
+                         drivers \
+                         mglib \
+                         targets/magia
+# README.md is listed explicitly above; other *.md files are not scanned because
+# Doxygen 1.8.x treats every file named README.md as a second main page.
+FILE_PATTERNS          = *.h *.c
+RECURSIVE              = YES
+USE_MDFILE_AS_MAINPAGE = README.md
+INPUT_ENCODING         = UTF-8
+
+#---------------------------------------------------------------------------
+# Preprocessor
+#---------------------------------------------------------------------------
+# Strip GCC attributes so `static inline __attribute__((always_inline)) f()`
+# is parsed as a function named f (otherwise Doxygen takes `__attribute__`
+# as the name and merges the functions). Build switches are left undefined,
+# so the default (#if X == 0 / #else) branches are the ones documented.
+ENABLE_PREPROCESSING   = YES
+MACRO_EXPANSION        = YES
+EXPAND_ONLY_PREDEF     = YES
+SEARCH_INCLUDES        = YES
+INCLUDE_PATH           = targets/magia/include
+PREDEFINED             = "__attribute__(x)=" \
+                         "__ALWAYS_INLINE_="
+
+#---------------------------------------------------------------------------
+# Source browsing
+#---------------------------------------------------------------------------
+SOURCE_BROWSER         = YES
+INLINE_SOURCES         = NO
+STRIP_CODE_COMMENTS    = NO
+REFERENCED_BY_RELATION = YES
+REFERENCES_RELATION    = YES
+VERBATIM_HEADERS       = YES
+
+#---------------------------------------------------------------------------
+# Warnings
+#---------------------------------------------------------------------------
+QUIET                  = YES
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = YES
+WARN_IF_DOC_ERROR      = YES
+WARN_NO_PARAMDOC       = YES
+WARN_LOGFILE           = docs/doxygen_warnings.log
+
+#---------------------------------------------------------------------------
+# Output
+#---------------------------------------------------------------------------
+GENERATE_HTML          = YES
+HTML_OUTPUT            = html
+GENERATE_TREEVIEW      = YES
+SEARCHENGINE           = YES
+GENERATE_LATEX         = NO
+GENERATE_XML           = NO
+
+#---------------------------------------------------------------------------
+# Graphs (used only if Graphviz `dot` is installed)
+#---------------------------------------------------------------------------
+HAVE_DOT               = NO
+CALL_GRAPH             = NO
+CALLER_GRAPH           = NO

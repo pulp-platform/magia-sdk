@@ -37,14 +37,12 @@ target_compile_options(runtime
   # io.c into calls to memset/memcpy/memmove (infinite self-recursion → stack
   # overflow). -ffreestanding does NOT disable this; -O2/-O3 enable
   # -ftree-loop-distribute-patterns which does the loop->libcall rewrite.
-  -fno-tree-loop-distribute-patterns
   -DEVAL=${EVAL}
   -DFSYNC_MM=${FSYNC_MM}
   -DIDMA_MM=${IDMA_MM}
   -DREDMULE_MM=${REDMULE_MM}
   -DSTALLING=${STALLING}
-  -DCV32E40P=${CV32E40P}
-  -DCV32E40X=${CV32E40X}
+  -D${CONTROL_CORE}
   -DPROFILE_CMP=${PROFILE_CMP}
   -DPROFILE_CMI=${PROFILE_CMI}
   -DPROFILE_CMO=${PROFILE_CMO}
@@ -60,7 +58,16 @@ target_compile_options(runtime
   -fdata-sections -ffunction-sections #ZL-MOD 03072025
   -Wno-incompatible-pointer-types #ZL-MOD 03072025
   -Wno-int-conversion #ZL-MOD 03072025
+  -fno-builtin-printf
 )
+
+if (NOT (${COMPILER_NAME} STREQUAL "LLVM"))
+target_compile_options(runtime
+  PUBLIC
+  -fno-tree-loop-distribute-patterns
+)
+endif ()
+
 
 target_link_options(runtime
   PUBLIC
@@ -79,6 +86,10 @@ target_link_options(runtime
 # Relink when the linker script changes
 set_property(TARGET runtime APPEND PROPERTY
   INTERFACE_LINK_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/link.ld)
+
+if (${COMPILER_NAME} STREQUAL "LLVM")
+target_link_libraries(runtime PUBLIC c clang_rt.builtins)
+endif ()
 
 # Build bootrom only when Spatz tests are enabled.
 if(SPATZ_TESTS)

@@ -196,7 +196,7 @@ def generate_cmakelist(test: str) -> str:
     text += "add_custom_command(\n"
     text += "    TARGET ${TEST_NAME}\n"
     text += "    POST_BUILD\n"
-    text += "    COMMAND ${CMAKE_OBJDUMP} -dhS -Mmarch=${ISA} "
+    text += "    COMMAND ${CMAKE_OBJDUMP} -dhS ${OBJDUMP_ARCH_FLAGS} "
     text += " $<TARGET_FILE:${TEST_NAME}> > $<TARGET_FILE:${TEST_NAME}>.s\n"
     text += ")\n"
     return text

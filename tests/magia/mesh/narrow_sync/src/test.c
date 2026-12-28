@@ -38,7 +38,7 @@ int main(void)
     /**
      * 1. Word address in the destination tile's L1.
      */
-    uint32_t floo_sync_addr = get_l1_base(DESTINATION_HART_ID) + MEM_OFFSET;
+    uint32_t floo_sync_addr = get_l1_base(DESTINATION_HART_ID) + NARROW_COLL_L1_OFFSET + MEM_OFFSET;
     uint32_t sender         = 0;
 
     /**
@@ -55,7 +55,7 @@ int main(void)
 #endif
 
     if (sender)
-        floo_narrow_sync_mesh(FLOO_SYNC_WORD, floo_sync_addr);
+        floo_narrow_sync_mesh(FLOO_SYNC_WORD, DESTINATION_HART_ID, MEM_OFFSET);
     if (hartid == DESTINATION_HART_ID) {
         while (mmio32(floo_sync_addr) != FLOO_SYNC_WORD)
             ;
@@ -83,7 +83,7 @@ int main(void)
 #endif
 
     if (sender)
-        floo_narrow_sync_row(FLOO_SYNC_WORD, floo_sync_addr);
+        floo_narrow_sync_row(FLOO_SYNC_WORD, DESTINATION_HART_ID, MEM_OFFSET);
     if (hartid == DESTINATION_HART_ID) {
         while (mmio32(floo_sync_addr) != FLOO_SYNC_WORD)
             ;
@@ -111,7 +111,7 @@ int main(void)
 #endif
 
     if (sender)
-        floo_narrow_sync_column(FLOO_SYNC_WORD, floo_sync_addr);
+        floo_narrow_sync_column(FLOO_SYNC_WORD, DESTINATION_HART_ID, MEM_OFFSET);
     if (hartid == DESTINATION_HART_ID) {
         while (mmio32(floo_sync_addr) != FLOO_SYNC_WORD)
             ;

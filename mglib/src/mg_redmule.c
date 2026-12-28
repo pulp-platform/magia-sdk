@@ -4,17 +4,31 @@
 //
 // Francesco Conti <f.conti@unibo.it>
 
+/**
+ * @file
+ * @brief mglib RedMulE wrappers: acquire a job id, stamp the event and program the job.
+ *
+ * Built on the redmule HAL (redmule_acquire(), redmule_gemm()) and the static inline redmule16
+ * driver helpers (enqueue / commit / start). mg_redmule_wait() lives in mg_redmule.h as a static
+ * inline.
+ */
+
 #include <stdint.h>
 #include "mg_redmule.h"
 #include "redmule16.h" // static inline redmule16_gemm_enqueue/_commit/_start
 
 /**
- * Acquire a hardware job id for the next job and stamp `event` with it. If the
- * hardware queue (depth 2) is full, wait for a completion pulse to free a slot
- * before retrying the acquire.
+ * @brief Acquire a hardware job id for the next job and stamp `event` with it.
  *
- * Shared by all the job-issuing calls below; always inlined, so each of them
- * compiles exactly as if the loop were written in place.
+ * If the hardware queue (depth 2) is full, wait for a completion pulse to free a slot before
+ * retrying the acquire.
+ *
+ * Shared by all the job-issuing calls below; always inlined, so each of them compiles exactly as
+ * if the loop were written in place.
+ *
+ * @param[in]  mode      Event Unit wait mode used while the queue is full.
+ * @param[out] event     Event stamped with the acquired job id.
+ * @param[in]  callback  Callback stored in `event`.
  */
 static inline __attribute__((always_inline)) void
 mg_redmule_acquire_event(eu_wait_mode_t mode, mg_event_t *event, mg_event_callback_t callback)
@@ -26,6 +40,7 @@ mg_redmule_acquire_event(eu_wait_mode_t mode, mg_event_t *event, mg_event_callba
     mg_event_init(event, id, callback);
 }
 
+// Acquire a job id, then program and start a GEMM with redmule_gemm().
 void mg_redmule_gemm(eu_wait_mode_t mode,
                      uint32_t x,
                      uint32_t w,
@@ -40,6 +55,7 @@ void mg_redmule_gemm(eu_wait_mode_t mode,
     redmule_gemm(x, w, y, m, n, k);
 }
 
+// Acquire a job id, then program a GEMM with redmule16_gemm_enqueue().
 void mg_redmule_gemm_enqueue(eu_wait_mode_t mode,
                              uint32_t x,
                              uint32_t w,
@@ -55,6 +71,10 @@ void mg_redmule_gemm_enqueue(eu_wait_mode_t mode,
 }
 
 #if REDMULE_MM != 0
+/*
+ * Acquire a job id, program a MATMUL with redmule16_matmul_enqueue(), then commit and
+ * start it.
+ */
 void mg_redmule_matmul(eu_wait_mode_t mode,
                        uint32_t x,
                        uint32_t w,
@@ -70,6 +90,7 @@ void mg_redmule_matmul(eu_wait_mode_t mode,
     redmule16_gemm_commit_start();
 }
 
+// Acquire a job id, then program a MATMUL with redmule16_matmul_enqueue().
 void mg_redmule_matmul_enqueue(eu_wait_mode_t mode,
                                uint32_t x,
                                uint32_t w,
@@ -85,16 +106,19 @@ void mg_redmule_matmul_enqueue(eu_wait_mode_t mode,
 }
 #endif
 
+// Out-of-line wrapper of redmule16_gemm_commit_start().
 void mg_redmule_gemm_commit_start()
 {
     redmule16_gemm_commit_start();
 }
 
+// Out-of-line wrapper of redmule16_gemm_commit().
 void mg_redmule_gemm_commit()
 {
     redmule16_gemm_commit();
 }
 
+// Out-of-line wrapper of redmule16_gemm_start().
 void mg_redmule_gemm_start()
 {
     redmule16_gemm_start();

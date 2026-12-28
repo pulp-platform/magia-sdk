@@ -21,10 +21,26 @@
  * IO
  */
 
+/**
+ * @file
+ * @brief Minimal freestanding libc routines (memset, strchr, memchr, memcpy, memmove, __errno).
+ *
+ * Strong definitions of the routines declared in utils/io.h, used by the printf engine and
+ * by bare-metal code that is linked without a C library.
+ */
+
 #include <stdint.h>
 #include <stddef.h>
 #include "addr_map/tile_addr_map.h"
 
+/**
+ * @brief Fill memory with a byte value (byte-by-byte loop).
+ *
+ * @param[out] m Destination buffer.
+ * @param[in]  c Fill value (converted to char).
+ * @param[in]  n Number of bytes to fill.
+ * @return @p m.
+ */
 void *memset(void *m, int c, size_t n)
 {
     char *s = (char *)m;
@@ -34,6 +50,12 @@ void *memset(void *m, int c, size_t n)
     return m;
 }
 
+/** @brief Locate the first occurrence of a character in a string.
+ *
+ * @param[in] s String to search.
+ * @param[in] c Character to find.
+ * @return Pointer to the first matching character, or NULL if not found.
+ */
 char *strchr(const char *s, int c)
 {
     char tmp = (char)c;
@@ -44,6 +66,39 @@ char *strchr(const char *s, int c)
     return (*s == tmp) ? (char *)s : NULL;
 }
 
+/**
+ * @brief Locate the first occurrence of a byte in a memory block (standard memchr()).
+ *
+ * Also needed because compilers may emit memchr() calls on their own, e.g. clang rewrites
+ * strchr() on a constant string into memchr().
+ *
+ * @param[in] s Memory block to search.
+ * @param[in] c Byte to find (converted to unsigned char).
+ * @param[in] n Number of bytes to search.
+ * @return Pointer to the first matching byte, or NULL if not found within @p n bytes.
+ */
+void *memchr(const void *s, int c, size_t n)
+{
+    const unsigned char *p = (const unsigned char *)s;
+    unsigned char uc       = (unsigned char)c;
+
+    while (n--) {
+        if (*p == uc)
+            return (void *)p;
+        p++;
+    }
+
+    return NULL;
+}
+
+/**
+ * @brief Copy non-overlapping memory, word-wise when fully aligned.
+ *
+ * @param[out] dst0 Destination buffer.
+ * @param[in]  src0 Source buffer.
+ * @param[in]  len0 Number of bytes to copy.
+ * @return @p dst0.
+ */
 void *memcpy(void *dst0, const void *src0, size_t len0)
 {
     void *save = dst0;
@@ -75,6 +130,14 @@ void *memcpy(void *dst0, const void *src0, size_t len0)
     return save;
 }
 
+/**
+ * @brief Copy possibly overlapping memory (backwards when needed).
+ *
+ * @param[out] d Destination buffer.
+ * @param[in]  s Source buffer.
+ * @param[in]  n Number of bytes to copy.
+ * @return @p d.
+ */
 void *memmove(void *d, const void *s, size_t n)
 {
     char *dest      = d;
@@ -103,6 +166,14 @@ void *memmove(void *d, const void *s, size_t n)
     return d;
 }
 
+/**
+ * @brief Return the address of the errno variable.
+ *
+ * Single static storage (not per-hart), provided so that newlib-style code referencing
+ * `errno` links without a full C library.
+ *
+ * @return Pointer to the static errno storage.
+ */
 int *__errno(void)
 {
     static int e;

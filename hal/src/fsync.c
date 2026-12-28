@@ -5,6 +5,17 @@
 // Viviane Potocnik <vivianep@iis.ee.ethz.ch>
 // Alberto Dequino <alberto.dequino@unibo.it>
 
+/**
+ * @file
+ * @brief HAL weak stubs of the FractalSync API (currently all commented out).
+ *
+ * The weak default implementations below are commented out (they still use an older signature
+ * with a `fsync_controller_t *ctrl` argument), so this file defines no symbols. The HAL symbols
+ * declared in fsync.h are provided by the fsync32 driver (drivers/fsync32/src/fsync32.c) as GCC
+ * aliases of the `fsync32_*` functions, and `fsync_lib` is linked into `hal` on the `magia`
+ * target.
+ */
+
 #include <stdint.h>
 #include "fsync.h"
 
