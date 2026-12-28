@@ -8,13 +8,13 @@
 #include "tile.h"
 #include "parallel_groups_params.h"
 
-#define GROUP_SIZE          (PULP_CORE_COUNT / 2)            ///< Cores per group.
-#define GROUP_A_MASK        ((1u << GROUP_SIZE) - 1u)        ///< Lower half of the cluster.
-#define GROUP_B_MASK        (GROUP_A_MASK << GROUP_SIZE)     ///< Upper half of the cluster.
-#define GROUP_B_BASE_ID     (GROUP_SIZE)                     ///< Lowest core id in group B.
-#define GROUP_B_LEADER_ID   (GROUP_SIZE)                     ///< Group B core reporting completion.
-#define GROUP_B_BARRIER_ID  (1)                              ///< Barrier 0 is group A's (fork).
-#define GROUP_B_DONE_SW_EVT (0)                              ///< SW event notifying core 0.
+#define GROUP_SIZE          (PULP_CORE_COUNT / 2)        ///< Cores per group.
+#define GROUP_A_MASK        ((1u << GROUP_SIZE) - 1u)    ///< Lower half of the cluster.
+#define GROUP_B_MASK        (GROUP_A_MASK << GROUP_SIZE) ///< Upper half of the cluster.
+#define GROUP_B_BASE_ID     (GROUP_SIZE)                 ///< Lowest core id in group B.
+#define GROUP_B_LEADER_ID   (GROUP_SIZE)                 ///< Group B core reporting completion.
+#define GROUP_B_BARRIER_ID  (1)                          ///< Barrier 0 is group A's (fork).
+#define GROUP_B_DONE_SW_EVT (0)                          ///< SW event notifying core 0.
 #define CORE0_MASK          (0x01)
 
 static void group_a_entry(void *arg)

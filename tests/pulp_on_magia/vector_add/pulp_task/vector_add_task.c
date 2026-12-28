@@ -34,7 +34,8 @@ static void vector_add_cluster(const float *src_a, const float *src_b, float *ds
 static void vector_add_fork_entry(void *arg)
 {
     vector_add_params_t *p = (vector_add_params_t *)arg;
-    vector_add_cluster((const float *)p->src_a, (const float *)p->src_b, (float *)p->dst, (int)p->len);
+    vector_add_cluster(
+        (const float *)p->src_a, (const float *)p->src_b, (float *)p->dst, (int)p->len);
 }
 
 int vector_add_task(void *data)

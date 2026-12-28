@@ -8,20 +8,20 @@
 #include "tile.h"
 #include "fpu_cluster_params.h"
 
-#define A_VAL   (12.34f)
-#define B_VAL   (56.78f)
-#define ADD_EXP (69.12f)
-#define SUB_EXP (44.44f)
-#define MUL_EXP (24.68f)
-#define FP_TH   (0.1f)
+#define A_VAL          (12.34f)
+#define B_VAL          (56.78f)
+#define ADD_EXP        (69.12f)
+#define SUB_EXP        (44.44f)
+#define MUL_EXP        (24.68f)
+#define FP_TH          (0.1f)
 
 #define abs_diff(x, y) (((x) > (y)) ? ((x) - (y)) : ((y) - (x)))
 
 /* The FPU is enabled by pulp_crt0.S (mstatus.FS) */
 static void fpu_cluster_test_fork_entry(void *data)
 {
-    uint32_t results  = (uint32_t)data;
-    uint32_t local_id = cl_core_id();
+    uint32_t results    = (uint32_t)data;
+    uint32_t local_id   = cl_core_id();
     unsigned int errors = 0;
 
     volatile float a = A_VAL;

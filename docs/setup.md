@@ -19,7 +19,7 @@ Use either `uv` or `pyenv + venv`:
 In both cases, activate the environment from the SDK root with `source ./gvsoc_venv/bin/activate`;
 your prompt then starts with `(gvsoc_venv)`.
 
-To generate new GEMM tests (`tests/magia/mesh/mm_generator`, which uses PyTorch), add `TORCH=1` to
+To generate new GEMM tests (`tests/magia/mesh/matmul/mm_generator`, which uses PyTorch), add `TORCH=1` to
 install PyTorch (CPU build) too: `make gvsoc_uv TORCH=1` or `make gvsoc_venv TORCH=1`. It is not
 needed to build or run the existing tests.
 

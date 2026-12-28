@@ -28,7 +28,9 @@ Two CMake functions in `cmake/spatz_helpers.cmake` implement the flow.
 4. Appends symbol addresses to the header with `scripts/extract_task_symbols.sh`:
     - `SPATZ_BINARY_START`: the address where the Spatz binary is loaded, resolved by the CV32 linker.
     - `SPATZ_DISPATCHER_LOOP`: the entry point of the Spatz control loop.
-    - The task function addresses (e.g. `MY_TASK`): the entry points the CV32 host can call.
+    - The task function addresses (e.g. `MY_TASK`): the entry points the CV32 host can call. Every
+      function whose name contains `task` gets one, named after the function in upper case, so keep
+      `task` out of helper function names.
 
 `add_cv32_executable_with_spatz` compiles the CV32 application, includes the generated header (so the
 Spatz binary becomes part of the CV32 sources) and links it; `targets/magia/link.ld` places the
@@ -52,6 +54,10 @@ add_cv32_executable_with_spatz(
     SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/main.c
 )
 ```
+
+The task sources are listed explicitly; nothing is detected from the CV32 code. `FIRST_TASK_NAME`
+(default `<TEST_NAME>_task`) becomes the linker symbol `__first_task`, which the Spatz start-up code
+does not use: it only has to name a function that exists, or the link fails.
 
 Run it like any other test: `make run test=hello_spatz platform=<gvsoc|rtl|verilator>`.
 

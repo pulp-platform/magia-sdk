@@ -26,7 +26,8 @@
  * Low-level inline-assembly helpers built on `amoadd.w`, `amoswap.w` and `lr.w`/`sc.w`:
  * atomic add/increment, an MCS-style queue lock (amo_lock() / amo_unlock()) and a naive
  * test-and-set spin lock (amo_lock_naive() / amo_unlock_naive()). Addresses are passed as plain
- * 32-bit integers.
+ * 32-bit integers; they must be global addresses (e.g. `get_l1_base(tile) + offset`) when several
+ * tiles share the word. Needs a control core with the A extension (CV32E40X or CV32E40PX).
  */
 
 #ifndef AMO_UTILS_H
@@ -34,19 +35,27 @@
 
 #include "magia_utils.h"
 
-/** @brief Queue node used by the MCS-style lock amo_lock() / amo_unlock(). */
+/**
+ * @brief Queue node used by the MCS-style lock amo_lock() / amo_unlock().
+ *
+ * One node per core taking part in the lock, in memory every participant can reach. amo_lock()
+ * initializes `next`, and sets `locked` before the node can be reached by other cores.
+ */
 typedef struct node {
-    struct node *next; ///< Next waiter in the lock queue (NULL if none has registered yet).
-    int locked;        ///< 1 while this node is waiting for the lock, set to 0 on hand-over.
+    volatile struct node *next; ///< Next waiter in the queue (NULL while none has enqueued
+                                ///< behind this node). Points to volatile: the next waiter
+                                ///< spins on its `locked`, written through this pointer.
+    int locked;                 ///< 1 while this node waits for the lock, set to 0 on hand-over.
 } lock_node;
 
 /**
- * @brief Atomically increase the value stored in @p addr by an immediate value.
+ * @brief Atomically add a value to the word stored at @p addr.
  *
- * Issues `amoadd.w` and returns its rd, i.e. the value stored in @p addr before the add.
+ * Issues `amoadd.w` and returns its rd, i.e. the value stored at @p addr before the add. Despite
+ * its name, @p immediate is passed in a register: any run-time value works.
  *
  * @param[in] addr       Address of the 32-bit word to update.
- * @param[in] immediate  Value to add.
+ * @param[in] immediate  Value to add (wraps around on overflow).
  * @return The old value at @p addr (before adding @p immediate).
  */
 static inline uint32_t amo_add_immediate(uint32_t addr, uint32_t immediate)
@@ -62,7 +71,7 @@ static inline uint32_t amo_add_immediate(uint32_t addr, uint32_t immediate)
  * Issues `amoadd.w` with an increment of 1.
  *
  * @param[in] addr  Address of the 32-bit word to increment.
- * @return Previous memory value.
+ * @return The old value at @p addr (before the increment).
  */
 static inline uint32_t amo_increment(uint32_t addr)
 {
@@ -72,21 +81,20 @@ static inline uint32_t amo_increment(uint32_t addr)
 /**
  * @brief Acquire an MCS-style queue lock (atomic lock).
  *
- * The lock is implemented as a linked list of ::lock_node entries plus a tail pointer.
+ * The lock is a queue of ::lock_node entries plus a tail word holding the address of the last
+ * node that enqueued (0 when the lock is free). Waiters are served in arrival order and each one
+ * spins on its own node only.
  *
- * First, @p mynode's `next` is set to NULL and @p mynode atomically swaps (`amoswap.w`) the
- * tail's data (A) with its own pointer. If the data received (A) is NULL, the lock's list was
- * empty, therefore @p mynode now owns the lock and the function returns. Otherwise the lock is in
- * use, and:
+ * First, @p mynode's `next` is set to NULL and the tail is swapped (`amoswap.w`) with @p mynode,
+ * returning the previous tail (A). If (A) is 0, the queue was empty: @p mynode now owns the lock
+ * and the function returns. Otherwise the lock is in use, and:
  *  1. @p mynode sets its own `locked` field to 1;
  *  2. @p mynode sets itself as the `next` node of (A);
- *  3. @p mynode spins until its `locked` field is set back to 0 by (A) in amo_unlock().
+ *  3. @p mynode spins until (A) sets its `locked` field back to 0 in amo_unlock().
  *
- * Once `locked` is 0, @p mynode owns the lock and the function returns.
- *
- * @param[in] tail    L1 address of the tail pointer, i.e. of the word holding the last
- *                    ::lock_node that called this function on the lock.
- * @param[in] mynode  L1 address of the ::lock_node that wants to claim the lock.
+ * @param[in] tail    Global address of the tail word. It must be 0 before the first amo_lock().
+ * @param[in] mynode  Global address of the caller's ::lock_node. A node can be in the queue only
+ *                    once: do not reuse it before the matching amo_unlock().
  */
 static inline void amo_lock(volatile uint32_t tail, volatile uint32_t mynode)
 {
@@ -105,22 +113,20 @@ static inline void amo_lock(volatile uint32_t tail, volatile uint32_t mynode)
 /**
  * @brief Release an MCS-style queue lock acquired with amo_lock() (atomic unlock).
  *
- * Paired with amo_lock() to free the lock owned by @p mynode.
+ * Must be called by the owner of the lock, with the node it passed to amo_lock().
  *
- * First, @p mynode checks whether its `next` field has been set by another ::lock_node.
- * If it has, @p mynode sets the `locked` field of the `next` node to 0 to hand the lock over.
- * Otherwise it tries to atomically set the tail to NULL (`lr.w` / `sc.w`) to completely free the
- * list. If this fails, @p mynode verifies if the error was caused by a new node, waits until the
- * new node sets its `next` pointer. It then releases that node (sets its `locked` to 0) and
- * returns.
+ * If another node has already linked itself as @p mynode's `next`, the lock is handed over by
+ * setting that node's `locked` to 0. Otherwise @p mynode may be the last node in the queue: an
+ * `lr.w`/`sc.w` loop clears the tail only if it still holds @p mynode (a failed `sc.w` is retried),
+ * which frees the lock, and the function returns. If the tail holds another node, that node has
+ * already swapped itself in but has not linked itself yet: @p mynode waits until its `next` is set,
+ * then hands the lock over to it.
  *
- * @param[in] tail    Same tail pointer address passed to amo_lock().
+ * @param[in] tail    Same tail address passed to amo_lock().
  * @param[in] mynode  Same ::lock_node address passed to amo_lock().
  */
 static inline void amo_unlock(volatile uint32_t tail, volatile uint32_t mynode)
 {
-    volatile uint32_t curr_tail;
-    volatile uint32_t retval = 0;
     if (((volatile lock_node *)(mynode))->next == NULL) {
         uint32_t freed;
         asm volatile("1: lr.w   t0, (%1)\n"
@@ -148,9 +154,10 @@ static inline void amo_unlock(volatile uint32_t tail, volatile uint32_t mynode)
  * @brief Acquire a naive test-and-set spin lock.
  *
  * Repeatedly atomically swaps (`amoswap.w`) the value 1 into the lock word until the previous
- * value read back is 0.
+ * value read back is 0. No fairness: every waiter keeps hitting the same word, unlike amo_lock().
  *
- * @param[in] tail  Address of the 32-bit lock word (0 = free, non-zero = taken).
+ * @param[in] tail  Global address of the 32-bit lock word (0 = free, non-zero = taken). It must
+ *                  be 0 before the first amo_lock_naive().
  */
 static inline void amo_lock_naive(volatile uint32_t tail)
 {
@@ -167,9 +174,10 @@ static inline void amo_lock_naive(volatile uint32_t tail)
 /**
  * @brief Release a naive spin lock acquired with amo_lock_naive().
  *
- * Atomically swaps (`amoswap.w`) the value 0 into the lock word.
+ * Atomically swaps (`amoswap.w`) the value 0 into the lock word. Must be called by the core that
+ * holds the lock.
  *
- * @param[in] tail  Address of the 32-bit lock word.
+ * @param[in] tail  Same lock word address passed to amo_lock_naive().
  */
 static inline void amo_unlock_naive(volatile uint32_t tail)
 {

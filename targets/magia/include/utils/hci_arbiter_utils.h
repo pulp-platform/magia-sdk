@@ -34,20 +34,25 @@ static inline uint32_t hci_arb_addr(int a)
     return a == 0 ? HCI_ARB_CTRL : HCI_ARB_CTRL_TREE(a - 1);
 }
 
-static inline void hci_arb_high_prio(uint32_t addr){
+static inline void hci_arb_high_prio(uint32_t addr)
+{
     mmio32(addr) = HCI_ARB_PRIO_DEN(2);
 }
 
-static inline void hci_arb_invert_prio(uint32_t addr){
+static inline void hci_arb_invert_prio(uint32_t addr)
+{
     mmio32(addr) = HCI_ARB_INVERT_PRIO | HCI_ARB_PRIO_DEN(2);
 }
 
-static inline void hci_arb_default_prio(uint32_t addr){
+static inline void hci_arb_default_prio(uint32_t addr)
+{
     mmio32(addr) = HCI_ARB_CTRL_DEFAULT;
 }
 
-static inline void hci_arb_set(uint32_t addr, uint32_t num, uint32_t den, uint32_t invert){
-    mmio32(addr) = invert ? HCI_ARB_INVERT_PRIO | HCI_ARB_PRIO_NUM(num) | HCI_ARB_PRIO_DEN(den) : HCI_ARB_PRIO_NUM(num) | HCI_ARB_PRIO_DEN(den);
+static inline void hci_arb_set(uint32_t addr, uint32_t num, uint32_t den, uint32_t invert)
+{
+    mmio32(addr) = invert ? HCI_ARB_INVERT_PRIO | HCI_ARB_PRIO_NUM(num) | HCI_ARB_PRIO_DEN(den)
+                          : HCI_ARB_PRIO_NUM(num) | HCI_ARB_PRIO_DEN(den);
 }
 
 #endif /*HCI_ARBITER_UTILS_H*/

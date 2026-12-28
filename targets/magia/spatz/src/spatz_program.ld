@@ -18,10 +18,10 @@
  *   0xCC000000: CV32 .text
  *   0xCC000000 + CV32_size: .spatz_binary (Spatz code inline)
  *
- * Stack: Spatz uses remaining 16KB after CV32 and PULP (0x0001C000-0x00020000)
- *   - CV32 uses: 0x00010000-0x00014000 (16KB)
- *   - Pulp uses: 0x00014000-0x0001C000 (32KB)
- *   - Spatz uses: 0x0001C000-0x00020000 (16KB)
+ * Stack layout in the tile address space (absolute, set by each crt0):
+ *   - PULP:  0x00017400-0x0001B400 (8 harts x 2 KB, pulp_crt0.S)
+ *   - CV32:  0x0001B400-0x0001C000 (3 KB, crt0.S)
+ *   - Spatz: 0x0001C000-0x00020000 (16 KB, sp = 0x0001FFF8, spatz_crt0.S)
  */
 
 OUTPUT_ARCH(riscv)
@@ -32,10 +32,8 @@ MEMORY
     prog (rwxa)  : ORIGIN = 0x00000000, LENGTH = 0x10000  /* 64KB max - relative addressing */
 }
 
-/* Stack configuration - Spatz uses remaining 16KB after CV32 */
-/* CV32 uses: 0x00010000-0x00018000 (48KB, from CV32 link.ld) */
-/* Spatz uses: 0x0001C000-0x00020000 (16KB) */
-_stack_start = 0x0001FFF8;  /* Top of Spatz stack (grows downward) */
+/* Top of the Spatz stack (grows downward), above the CV32/PULP stacks of link.ld */
+_stack_start = 0x0001FFF8;
 
 SECTIONS
 {
@@ -75,8 +73,7 @@ SECTIONS
         __bss_end = .;
     } > prog
 
-    /* Stack symbol for spatz_crt0.S */
-    /* spatz_crt0.S uses: la sp, stack */
+    /* Stack symbol, same value as the sp that spatz_crt0.S loads with li (it does not read it) */
     stack = _stack_start;
 
     /* Discard debug sections */

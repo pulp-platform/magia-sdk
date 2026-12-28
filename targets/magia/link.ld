@@ -26,11 +26,12 @@ MEMORY
 }
 
 /* Stack information variables.
- * Spatz owns [0x1C000, 0x20000) in the tile SPM (_stack_start = 0x1FFF8 in
- * spatz_program.ld); this region stops at 0x1C000 to avoid overlap.
- * Each hart gets _stack_slice_size bytes; crt0 computes:
- *   sp = stack - local_id * _stack_slice_size
- * Slot 0 = CV32 main core, slots 1..8 = PULP cluster cores. */
+ * Spatz owns [0x1C000, 0x20000) in the tile SPM (sp = 0x1FFF8, set in spatz_crt0.S); this
+ * region stops at 0x1C000 to avoid overlap. The stack pointers are absolute, set by each crt0:
+ *   .tile_bss    0x10000 - 0x10400  (1 KB, see .tile_bss below)
+ *   PULP stacks  0x17400 - 0x1B400  (8 x 2 KB, sp = 0x1B400 - local_id * 2 KB, pulp_crt0.S)
+ *   CV32 stack   0x1B400 - 0x1C000  (3 KB, sp = _stack_start, crt0.S)
+ * The symbols below only size the .stack reservation; no crt0 reads them except _stack_start. */
 _stack_slice_size = 0x800;                       /* 2 KB per hart */
 _stack_hart_count = 9;                           /* 1 main + 8 PULP cores */
 _min_stack        = _stack_slice_size * _stack_hart_count;  /* 18 KB total */
@@ -90,7 +91,7 @@ SECTIONS
     _spatz_binary_size = _spatz_binary_end - _spatz_binary_start;
 
     /* PULP embedded binary - inlined from header file (magia-sdk flow).
-       CV32E40P stores mtvec as mtvec_addr_i[31:8], so keep the PULP
+       CV32E40PX stores mtvec as mtvec_addr_i[31:8], so keep the PULP
        boot address and trap base in the same 256-byte page. */
     .pulp_binary ALIGN(256) : {
         _pulp_binary_start = .;
@@ -168,8 +169,9 @@ SECTIONS
     } > dataram :l2ext
 
     /* Per-tile-aliased scratch (private to each tile, unlike the shared-L2 .bss).
-     * Placed above the stack top so the downward-growing stack never reaches it.
-     * Zeroed by every hart in crt0 (see _tile_bss_start/_tile_bss_end). */
+     * Placed at the bottom of the stack region (0x10000), far below the lowest stack
+     * (0x17400), so the downward-growing stacks never reach it.
+     * Zeroed by every control core in crt0 (see _tile_bss_start/_tile_bss_end). */
     _tile_bss_size = 0x400;   /* 1 KiB per-tile scratch */
     .tile_bss (NOLOAD): {
         . = ALIGN(4);
@@ -180,8 +182,9 @@ SECTIONS
         _tile_bss_end = . ;
     } > stack :NONE
 
-    /* Stack placed at the TOP of the CV32/PULP region so crt0 can compute
-     * per-hart SP = stack - local_id * _stack_slice_size. */
+    /* Reserves _min_stack bytes near the top of the region (0x17400 - 0x1BC00) so that nothing
+     * else is placed where the stacks are. The actual stack pointers are set by crt0.S and
+     * pulp_crt0.S (see the layout at the top of this file). */
     .stack ORIGIN(stack) + LENGTH(stack) - _min_stack - _tile_bss_size (NOLOAD): {
         . = ALIGN(4);
         _stack_bottom = .;

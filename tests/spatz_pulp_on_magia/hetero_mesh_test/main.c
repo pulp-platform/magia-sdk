@@ -24,13 +24,13 @@
 #include "test_hetero_mesh_spatz_task_bin.h"
 #include "test_hetero_mesh_pulp_task_bin.h"
 
-#define WAIT_MODE (WFE)
+#define WAIT_MODE  (WFE)
 
-#define SP_VLEN   (16)
-#define SP_X      (0x00000000)
-#define SP_Y      (0x00001000)
-#define SP_Z      (0x00002000)
-#define SP_PARAMS (0x00003000)
+#define SP_VLEN    (16)
+#define SP_X       (0x00000000)
+#define SP_Y       (0x00001000)
+#define SP_Z       (0x00002000)
+#define SP_PARAMS  (0x00003000)
 
 #define RM_X       (0x00012048)
 #define RM_W       (0x00016048)

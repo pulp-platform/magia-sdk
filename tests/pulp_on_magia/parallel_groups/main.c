@@ -55,7 +55,8 @@ int main(void)
     eu_pulp_wait(WFE);
 
     if (pulp_task_crashed()) {
-        printf("[Main core %d] FAIL: cluster task trapped (mcause=0x%x)\n", hartid, pulp_get_mcause());
+        printf(
+            "[Main core %d] FAIL: cluster task trapped (mcause=0x%x)\n", hartid, pulp_get_mcause());
         return 1;
     }
 

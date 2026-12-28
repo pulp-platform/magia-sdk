@@ -156,7 +156,8 @@ static void qos_check(uint32_t l1, uint32_t addr, int high, int low, uint32_t *e
            low_first[low]);
 
     if (high_first[high] >= low_first[high] || low_first[low] >= high_first[low]) {
-        printf("ARB 0x%x does not steer %s vs %s\n", (unsigned int)addr, ag_name[high], ag_name[low]);
+        printf(
+            "ARB 0x%x does not steer %s vs %s\n", (unsigned int)addr, ag_name[high], ag_name[low]);
         (*errors)++;
     }
 }

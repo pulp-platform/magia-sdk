@@ -6,7 +6,7 @@ folder contains many examples:
 
 | Folder | Tests |
 |---|---|
-| `tests/magia/mesh` | Mesh tests on the control cores, RedMulE, iDMA and FractalSync, and the hand-written mglib tests (`mm_*_mglib`). |
+| `tests/magia/mesh` | Mesh tests on the control cores, RedMulE, iDMA and FractalSync, grouped by subject: `atomic/` (AMO locks and software barriers), `fsync/` (FractalSync), `idma/`, `matmul/` (GEMM tests, including the hand-written mglib ones, `mm_*_mglib`, and the `mm_generator` scripts) and `noc/` (FlooNoC narrow collectives). The others are directly in `tests/magia/mesh`. |
 | `tests/magia/mgc` | Tests generated with mgc, see [Programming models](programming-models.md). |
 | `tests/spatz_on_magia` | Tests that offload work to Spatz, see [Spatz](spatz.md). |
 
@@ -14,15 +14,18 @@ folder contains many examples:
 
 The SDK uses nested `CMakeLists.txt` files. To add a new test:
 
-1. Go to the test folder of the target, and create a directory for the test:
+1. Go to the test folder of the target (or to one of its subject folders, e.g. `tests/magia/mesh/idma`),
+   and create a directory for the test:
 
     ```sh
     cd tests/magia/mesh
     mkdir <test_dir>
     ```
 
-2. Add `add_subdirectory(<test_dir>)` to `tests/magia/mesh/CMakeLists.txt`. You can also comment out
-   the other tests there to skip building them.
+2. Add `add_subdirectory(<test_dir>)` to the `CMakeLists.txt` of the folder you created it in
+   (`tests/magia/mesh/CMakeLists.txt`, or e.g. `tests/magia/mesh/idma/CMakeLists.txt`). You can also
+   comment out the other tests there to skip building them. The folder does not change how the test
+   is run: `make run test=<name>` uses the `TEST_NAME` of its `CMakeLists.txt`.
 
 3. In `<test_dir>`, add an `src/` directory with the sources, an `include/` directory with the headers,
    and a `CMakeLists.txt` like this one (from `tests/magia/mesh/hello_world`):

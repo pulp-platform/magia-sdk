@@ -33,8 +33,8 @@
 #define Y_STRIDE   (0x00001000) ///< 4 KB per cluster core: no two cores share a word.
 #define PARAMS_OFF (0x00010000) ///< hello_redmule_params_t
 
-#define WAIT_MODE (WFE)
-#define DIFF_TH   (0x0011) ///< Tolerated FP16 difference, in units of the last place.
+#define WAIT_MODE  (WFE)
+#define DIFF_TH    (0x0011) ///< Tolerated FP16 difference, in units of the last place.
 
 /* iDMA L2 -> L1 copy, waited on its job id */
 static void idma_load(uint32_t l2_src, uint32_t l1_dst, uint32_t size_bytes)
@@ -53,7 +53,12 @@ static unsigned int check_y(uint32_t hartid, uint32_t y, int core)
         uint16_t diff     = (computed > expected) ? (computed - expected) : (expected - computed);
         if (diff > DIFF_TH) {
             errors++;
-            printf("**ERROR** tile %d core %d: Y[%d]=0x%x Z=0x%x\n", hartid, core, i, computed, expected);
+            printf("**ERROR** tile %d core %d: Y[%d]=0x%x Z=0x%x\n",
+                   hartid,
+                   core,
+                   i,
+                   computed,
+                   expected);
         }
     }
     return errors;
@@ -68,7 +73,8 @@ static unsigned int redmule_run_and_verify(uint32_t hartid, uint32_t l1)
     idma_load((uint32_t)w_inp, l1 + W_OFF, N_SIZE * K_SIZE * 2);
     idma_load((uint32_t)y_inp, l1 + Y_OFF, M_SIZE * K_SIZE * 2);
 
-    mg_redmule_gemm(WAIT_MODE, l1 + X_OFF, l1 + W_OFF, l1 + Y_OFF, M_SIZE, N_SIZE, K_SIZE, &evt, NULL);
+    mg_redmule_gemm(
+        WAIT_MODE, l1 + X_OFF, l1 + W_OFF, l1 + Y_OFF, M_SIZE, N_SIZE, K_SIZE, &evt, NULL);
     mg_redmule_wait(WAIT_MODE, &evt);
 
     /* The completion event fires when the last write is issued, not when it reaches L1 */

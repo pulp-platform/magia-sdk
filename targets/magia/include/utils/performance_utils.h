@@ -66,7 +66,8 @@ static inline unsigned int perf_get_cycles(void)
  *
  * @return Retired instruction count.
  */
-static inline uint32_t perf_get_instr(void){
+static inline uint32_t perf_get_instr(void)
+{
     uint32_t v = 0;
     asm volatile("csrr %0, 0xB02" : "=r"(v));
     return v;
@@ -195,62 +196,68 @@ static inline void ccount_dis()
  * @{
  */
 
-#define EVT_LD_STALL (1u << 2)  ///< Load-use hazard stall cycles.
-#define EVT_JR_STALL (1u << 3)  ///< Jump-register hazard stall cycles.
-#define EVT_IMISS    (1u << 4)  ///< Instruction-fetch wait cycles (not jumps/branches).
-#define EVT_LD       (1u << 5)  ///< Retired loads.
-#define EVT_ST       (1u << 6)  ///< Retired stores.
-#define EVT_JUMP     (1u << 7)  ///< Retired unconditional jumps.
-#define EVT_BRANCH   (1u << 8)  ///< Retired conditional branches.
-#define EVT_BTAKEN   (1u << 9)  ///< Retired conditional branches taken.
-#define EVT_RVC      (1u << 10) ///< Retired compressed instructions.
+#define EVT_LD_STALL         (1u << 2)  ///< Load-use hazard stall cycles.
+#define EVT_JR_STALL         (1u << 3)  ///< Jump-register hazard stall cycles.
+#define EVT_IMISS            (1u << 4)  ///< Instruction-fetch wait cycles (not jumps/branches).
+#define EVT_LD               (1u << 5)  ///< Retired loads.
+#define EVT_ST               (1u << 6)  ///< Retired stores.
+#define EVT_JUMP             (1u << 7)  ///< Retired unconditional jumps.
+#define EVT_BRANCH           (1u << 8)  ///< Retired conditional branches.
+#define EVT_BTAKEN           (1u << 9)  ///< Retired conditional branches taken.
+#define EVT_RVC              (1u << 10) ///< Retired compressed instructions.
 
 /** @brief mcountinhibit bits of counters 3 .. 11 (the ones the helpers below program). */
 #define MHPMCTR_INHIBIT_MASK (0xFF8u)
 
 /** @brief Start counters 3 .. 11: clear their bits in mcountinhibit (mcycle is left as it is). */
-static inline void hpmcount_ext_en(void){
+static inline void hpmcount_ext_en(void)
+{
     uint32_t mask = MHPMCTR_INHIBIT_MASK;
-    asm volatile("csrrc zero, 0x320, %0" :: "r"(mask));
+    asm volatile("csrrc zero, 0x320, %0" ::"r"(mask));
 }
 
 /** @brief Freeze counters 3 .. 11: set their bits in mcountinhibit (values are kept). */
-static inline void hpmcount_ext_dis(void){
+static inline void hpmcount_ext_dis(void)
+{
     uint32_t mask = MHPMCTR_INHIBIT_MASK;
-    asm volatile("csrrs zero, 0x320, %0" :: "r"(mask));
+    asm volatile("csrrs zero, 0x320, %0" ::"r"(mask));
 }
 
 /*
  * Defines hpmevent_set_NAME(), hpmcounter_get_NAME() and hpmcounter_reset_NAME() for the counter
  * whose event CSR is EVENT_CSR and counter CSR is COUNTER_CSR, counting EVENT_MASK.
  */
-#define DECL_MHPMCTR(NAME, EVENT_CSR, COUNTER_CSR, EVENT_MASK)                   \
-    static inline void hpmevent_set_##NAME(void) {                              \
-        asm volatile("csrw " #EVENT_CSR ", %0" :: "r"((uint32_t)(EVENT_MASK))); \
-    }                                                                           \
-    static inline uint32_t hpmcounter_get_##NAME(void) {                        \
-        uint32_t v;                                                             \
-        asm volatile("csrr %0, " #COUNTER_CSR : "=r"(v));                       \
-        return v;                                                               \
-    }                                                                           \
-    static inline void hpmcounter_reset_##NAME(void) {                          \
-        asm volatile("csrw " #COUNTER_CSR ", zero");                            \
+#define DECL_MHPMCTR(NAME, EVENT_CSR, COUNTER_CSR, EVENT_MASK)                                     \
+    static inline void hpmevent_set_##NAME(void)                                                   \
+    {                                                                                              \
+        asm volatile("csrw " #EVENT_CSR ", %0" ::"r"((uint32_t)(EVENT_MASK)));                     \
+    }                                                                                              \
+    static inline uint32_t hpmcounter_get_##NAME(void)                                             \
+    {                                                                                              \
+        uint32_t v;                                                                                \
+        asm volatile("csrr %0, " #COUNTER_CSR : "=r"(v));                                          \
+        return v;                                                                                  \
+    }                                                                                              \
+    static inline void hpmcounter_reset_##NAME(void)                                               \
+    {                                                                                              \
+        asm volatile("csrw " #COUNTER_CSR ", zero");                                               \
     }
 
 DECL_MHPMCTR(ld_stall, 0x323, 0xB03, EVT_LD_STALL)
 DECL_MHPMCTR(jr_stall, 0x324, 0xB04, EVT_JR_STALL)
-DECL_MHPMCTR(imiss,    0x325, 0xB05, EVT_IMISS)
-DECL_MHPMCTR(ld,       0x326, 0xB06, EVT_LD)
-DECL_MHPMCTR(st,       0x327, 0xB07, EVT_ST)
-DECL_MHPMCTR(jump,     0x328, 0xB08, EVT_JUMP)
-DECL_MHPMCTR(branch,   0x329, 0xB09, EVT_BRANCH)
-DECL_MHPMCTR(btaken,   0x32A, 0xB0A, EVT_BTAKEN)
-DECL_MHPMCTR(rvc,      0x32B, 0xB0B, EVT_RVC)
+DECL_MHPMCTR(imiss, 0x325, 0xB05, EVT_IMISS)
+DECL_MHPMCTR(ld, 0x326, 0xB06, EVT_LD)
+DECL_MHPMCTR(st, 0x327, 0xB07, EVT_ST)
+DECL_MHPMCTR(jump, 0x328, 0xB08, EVT_JUMP)
+DECL_MHPMCTR(branch, 0x329, 0xB09, EVT_BRANCH)
+DECL_MHPMCTR(btaken, 0x32A, 0xB0A, EVT_BTAKEN)
+DECL_MHPMCTR(rvc, 0x32B, 0xB0B, EVT_RVC)
 
 #undef DECL_MHPMCTR
 
 /** @brief Select the event of each of counters 3 .. 11, as in the table above. */
-static inline void hpmevent_configure_all(void){
+static inline void hpmevent_configure_all(void)
+{
     hpmevent_set_ld_stall();
     hpmevent_set_jr_stall();
     hpmevent_set_imiss();
@@ -263,7 +270,8 @@ static inline void hpmevent_configure_all(void){
 }
 
 /** @brief Clear counters 3 .. 11 (lower 32 bits). */
-static inline void hpmcounter_reset_all(void){
+static inline void hpmcounter_reset_all(void)
+{
     hpmcounter_reset_ld_stall();
     hpmcounter_reset_jr_stall();
     hpmcounter_reset_imiss();

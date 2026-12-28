@@ -5,7 +5,7 @@ Besides the HAL and driver APIs (`hal/`, `drivers/`), tests can be written at tw
 - **[mglib](../mglib/README.md)** is a C library on top of the HAL: asynchronous iDMA transfers
   (`mg_idma_*`, also row/column multicast) and RedMulE GEMM/MATMUL jobs (`mg_redmule_*`) tracked by
   software events (`mg_event_*`), with a WFE or polling wait mode. Hand-written examples are the
-  `tests/magia/mesh/mm_*_mglib` tests.
+  `tests/magia/mesh/matmul/mm_*_mglib` tests.
 - **[mgc](../mgc/README.md)** is a Python-syntax DSL and compiler that generates mglib C code from a
   description of the per-tile schedule: tile splits, L1 buffers, transfers, accelerator jobs and
   software pipelines. mgc is a submodule. The `.mgc` sources are in `kernels/mgc_kernels/<kernel>/`,
@@ -78,7 +78,7 @@ it depends on the `amo_barrier` build option (see [Usage](usage.md#build-and-tes
 - `amo_barrier=0`: `crt0` skips it, and a program that uses the barriers must call
   `amo_barrier_init()` itself, once, on every tile, before the first barrier.
 
-`tests/magia/mesh/soft_barrier` checks a global, a row and a column barrier, each tile entering after
+`tests/magia/mesh/atomic/soft_barrier` checks a global, a row and a column barrier, each tile entering after
 a different delay; it calls `amo_barrier_init()` itself when built with `amo_barrier=0`, so it runs
 with both values.
 
@@ -156,13 +156,14 @@ hops between them. A tile in the middle of the group (for a mesh barrier, a cent
 the farthest tile closest, while a corner tile such as tile 0 is the slowest choice on meshes larger
 than 2x2.
 
-`tests/magia/mesh/narrow_mcast`, `narrow_sync` and `narrow_reduce` test the three operations on
+`tests/magia/mesh/noc/narrow_mcast`, `narrow_sync` and `narrow_reduce` test the three operations on
 every group. `narrow_reduce` runs each integer opcode on a row, a column and the mesh (in two
 steps), with a different operand on every tile, and checks the result against a software
 reference. Between the steps they use the barriers of `mesh_sync.h` (see
-[Mesh barriers](#mesh-barriers-mesh_synch)).
+[Mesh barriers](#mesh-barriers-mesh_synch)). `narrow_reduce_row` and `narrow_reduce_col` are
+minimal checks of a single `INT_ADD` reduction over row 0 and over column 0.
 
-`tests/magia/mesh/narrow_barrier` checks the three barriers: in every round each tile writes the
+`tests/magia/mesh/noc/narrow_barrier` checks the three barriers: in every round each tile writes the
 round number into its L1, enters the barrier, and checks that every tile of its group has written
 it, once with one tile of each group arriving late (each tile in turn) and then back to back. It
 does not use FractalSync.

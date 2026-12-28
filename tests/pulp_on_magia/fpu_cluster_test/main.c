@@ -76,7 +76,9 @@ int main(void)
 
     if (print_summary) {
         if (total_errors == 0)
-            printf("[fpu_cluster_test] PASS: %d/%d cores, 3 ops/core\n", passed_cores, PULP_CORE_COUNT);
+            printf("[fpu_cluster_test] PASS: %d/%d cores, 3 ops/core\n",
+                   passed_cores,
+                   PULP_CORE_COUNT);
         else
             printf("[fpu_cluster_test] FAIL: %d errors, %d/%d cores passed\n",
                    total_errors,

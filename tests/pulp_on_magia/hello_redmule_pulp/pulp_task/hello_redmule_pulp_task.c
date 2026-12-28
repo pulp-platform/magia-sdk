@@ -22,7 +22,10 @@ static void hello_redmule_pulp_fork_entry(void *data)
 
     /* Only core 0 of each tile prints, so the lines do not interleave */
     if (local_id == 0)
-        printf("[Tile %d PULP-%d mhartid %d] entering RedMulE contention\n", tile_id, local_id, hartid);
+        printf("[Tile %d PULP-%d mhartid %d] entering RedMulE contention\n",
+               tile_id,
+               local_id,
+               hartid);
 
     /* A negative ACQUIRE means the job queue is full: retry */
     while ((int32_t)HWPE_READ(REDMULE_REG_OFFS + REDMULE_ACQUIRE) < 0)
