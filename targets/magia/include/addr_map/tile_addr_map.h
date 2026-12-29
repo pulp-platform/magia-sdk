@@ -56,11 +56,11 @@
  *
  * Mesh window of tile t, T = MESH_BASE + t * L1_TILE_OFFSET (2 MiB), from every tile:
  *   - T + 0x00_0000 - 0x0E_FFFF: L1
- *   - T + 0x10_0000 - 0x10_0017: tile control (address reserved, no hardware yet)
+ *   - T + 0x10_0000 - 0x10_0017: tile control (clock gate, boot, end of computation)
  *   - T + 0x11_0000 - 0x11_00FF: mailbox
  *   - T + 0x11_1000 - 0x11_1FFF: page of the narrow collectives
- *   - T + 0x12_0000 - 0x12_0FFF: debug module (address reserved, no hardware yet)
- *   - T + 0x12_1000 - 0x12_1027: print addresses (address reserved, no hardware yet)
+ *   - T + 0x12_0000 - 0x12_0FFF: debug module, driven by the debugger through JTAG
+ *   - T + 0x12_1000 - 0x12_1027: print addresses of the cores
  *
  * L2: 0x8000_0000 - 0xFFFF_FFFF. Every other address is an error.
  */
@@ -130,10 +130,10 @@
 /** @} */
 
 /**
- * @name Global registers without hardware yet
+ * @name Global registers of a tile
  *
- * Offsets in a mesh window, fixed by the address map. Any access is an error until the hardware
- * lands: the boot, the end of the test and the prints use the testbench, TEST_END_ADDR and
+ * Offsets in a mesh window, used by utils/magia_boot_utils.h. After reset they change nothing: the
+ * boot, the end of the test and the prints of the runtime use the testbench, TEST_END_ADDR and
  * PRINT_ADDR. CC is the control core, SC the Spatz core, PC the PULP cluster.
  *  @{ */
 #define TILE_CLK_GATE_OFFSET        (0x00100000) ///< Clock gate of the tile, router excluded.

@@ -18,7 +18,7 @@
  * - the low-level ISA helpers utils/idma_isa_utils.h, utils/redmule_isa_utils.h,
  *   utils/fsync_isa_utils.h, utils/eu_isa_utils.h;
  * - utils/performance_utils.h, utils/magia_spatz_utils.h, utils/magia_pulp_utils.h,
- *   utils/alloc.h, utils/typedefs.h, utils/collective_utils.h;
+ *   utils/magia_boot_utils.h, utils/alloc.h, utils/typedefs.h, utils/collective_utils.h;
  * - utils/cluster_eu_isa_utils.h, only when PULP_CORE_COUNT != 0 (PULP cluster present);
  * - utils/amo_utils.h, only when CV32E40X == 1.
  *
@@ -43,6 +43,7 @@
 #include "utils/eu_isa_utils.h"
 #include "utils/magia_spatz_utils.h"
 #include "utils/magia_pulp_utils.h"
+#include "utils/magia_boot_utils.h"
 #include "utils/alloc.h"
 #include "utils/typedefs.h"
 #include "utils/collective_utils.h"
