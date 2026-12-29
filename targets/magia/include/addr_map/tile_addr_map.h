@@ -56,8 +56,11 @@
  *
  * Mesh window of tile t, T = MESH_BASE + t * L1_TILE_OFFSET (2 MiB), from every tile:
  *   - T + 0x00_0000 - 0x0E_FFFF: L1
+ *   - T + 0x10_0000 - 0x10_0017: tile control (address reserved, no hardware yet)
  *   - T + 0x11_0000 - 0x11_00FF: mailbox
  *   - T + 0x11_1000 - 0x11_1FFF: page of the narrow collectives
+ *   - T + 0x12_0000 - 0x12_0FFF: debug module (address reserved, no hardware yet)
+ *   - T + 0x12_1000 - 0x12_1027: print addresses (address reserved, no hardware yet)
  *
  * L2: 0x8000_0000 - 0xFFFF_FFFF. Every other address is an error.
  */
@@ -124,6 +127,26 @@
 #define L2_BASE                     (0x8C000000) ///< Base of the software image in L2.
 #define TEST_END_ADDR               (0xCCFF0000) ///< Test-end (exit) address.
 #define PRINT_ADDR                  (0xFFFF0004) ///< Memory-mapped print port (one char/write).
+/** @} */
+
+/**
+ * @name Global registers without hardware yet
+ *
+ * Offsets in a mesh window, fixed by the address map. Any access is an error until the hardware
+ * lands: the boot, the end of the test and the prints use the testbench, TEST_END_ADDR and
+ * PRINT_ADDR. CC is the control core, SC the Spatz core, PC the PULP cluster.
+ *  @{ */
+#define TILE_CLK_GATE_OFFSET        (0x00100000) ///< Clock gate of the tile, router excluded.
+#define TILE_CRT0_CC_OFFSET         (0x00100004) ///< Boot address of the control core.
+#define TILE_CRT0_SC_OFFSET         (0x00100008) ///< Boot address of the Spatz core.
+#define TILE_CRT0_PC_OFFSET         (0x0010000C) ///< Boot address of the PULP cluster.
+#define TILE_FETCH_EN_OFFSET        (0x00100010) ///< Fetch enable of CC, SC and PC, one-hot.
+#define TILE_EOC_OFFSET             (0x00100014) ///< End of computation of CC, SC and PC, one-hot.
+#define DEBUG_MODULE_OFFSET         (0x00120000) ///< Debug module, 4 KiB.
+#define PRINT_ADDR_CC_OFFSET        (0x00121000) ///< Print address of the control core.
+#define PRINT_ADDR_SC_OFFSET        (0x00121004) ///< Print address of the Spatz core.
+/** @brief Print address of core n of the PULP cluster, n from 0 to 7. */
+#define PRINT_ADDR_PC_OFFSET(n)     (0x00121008 + 4 * (n))
 /** @} */
 
 /**
